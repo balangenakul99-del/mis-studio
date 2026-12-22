@@ -69,3 +69,20 @@ python tools\generate_client_workbook.py --mode custom --include-sheets Salary_R
 The generator writes `MIS_Studio_Client_Data_Collection_v1.xlsx` by default. Custom mode writes `MIS_Studio_Client_Data_Collection_Custom_v1.xlsx`. Use `--output` to choose another path.
 
 The workbook contains the 24 client-facing sheets plus a hidden technical metadata sheet identifying schema/version and universal/custom mode. Formula outputs are Excel formulas; the MIS importer must independently recompute and validate them rather than trusting cached formula results.
+
+
+### Client workbook QA
+
+Run the repeatable workbook and calculation checks from the project root:
+
+```bat
+python tools\qa_client_workbook.py
+```
+
+To check a specific workbook:
+
+```bat
+python tools\qa_client_workbook.py MIS_Studio_QA_Test.xlsx
+```
+
+The QA script verifies the required formula cells and independently tests salary, ageing boundaries, cash/bank sign conventions and other schedule arithmetic. It does not rely on Excel formula cached values.
