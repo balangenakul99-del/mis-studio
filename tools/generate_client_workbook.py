@@ -62,7 +62,7 @@ REGISTERS = [
     ("Cash_Bank", "Mandatory",
      ["Account Type", "Bank / Location", "Account (last 4 digits)", "Balance as per Books", "Balance as per Statement", "Cheques Issued not Presented", "Deposits not Credited", "Other Items (+/-)", "Unreconciled Difference (auto)"],
      [20, 28, 26, 24, 26, 30, 26, 22, 30],
-     "Difference = Books - (Statement - Cheques Issued not Presented + Deposits not Credited + Other Items). Explain sign convention."),
+     "Unreconciled Difference = Books - adjusted statement balance. Adjusted statement = Statement - cheques issued not presented + deposits not credited + Other Items. Enter Other Items as positive when it increases the adjusted statement balance and negative when it decreases it."),
     ("Sales", "Conditional",
      ["Invoice Date", "Invoice No", "Customer Name", "GSTIN", "Product / Service", "HSN/SAC", "Branch", "Quantity", "Rate", "Taxable Value", "CGST", "SGST", "IGST", "Invoice Total (auto)"],
      [18, 20, 28, 20, 30, 18, 20, 16, 18, 20, 16, 16, 16, 22],
@@ -368,7 +368,7 @@ def _make_instructions(wb):
         ("Trial Balance", "Preserve ledger codes, names and debit/credit values. Never insert a balancing figure to force agreement."),
         ("Ageing", "Enter one row per open invoice. Due date and period end date are required for ageing allocation."),
         ("Blank vs zero", "A blank means not supplied or not applicable; zero is an actual zero. Do not use zero to represent missing data."),
-        ("Reconciliation", "Differences are visible for review and are never automatically adjusted."),
+        ("Reconciliation", "Differences are visible for review and are never automatically adjusted. Cash_Bank: adjusted statement = statement balance - cheques issued not presented + deposits not credited + Other Items; enter Other Items positive when it increases the adjusted statement and negative when it decreases it."),
         ("Privacy", "Use secure approved channels. Do not send passwords or unnecessary personal identifiers. Do not upload real client data to public repositories."),
         ("Professional review", "Framework applicability, tax positions, legal obligations and accounting judgements require professional confirmation."),
     ]
