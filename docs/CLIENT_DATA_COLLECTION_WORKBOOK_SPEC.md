@@ -143,7 +143,10 @@ Account Type | Bank / Location | Account (last 4 digits) | Balance as per Books 
 
 Formula semantics:
 - Unreconciled Difference = Books balance - adjusted statement balance.
-- Adjusted statement balance = Statement balance - Cheques Issued not Presented + Deposits not Credited + Other Items (+/-), assuming the sign convention is explained in the sheet note. If source convention differs, document it. Reconciliation must not be silently forced to zero.
+- Adjusted statement balance = Statement balance - Cheques Issued not Presented + Deposits not Credited + Other Items (+/-).
+- Cheques issued but not presented are deducted from the statement balance; deposits recorded in books but not yet credited by the bank are added to the statement balance.
+- Enter Other Items as a signed adjustment to the statement balance: positive if it increases the adjusted statement balance, negative if it decreases it. If the source uses a different convention, document and normalize it before entry.
+- Unreconciled Difference = Balance as per Books - Adjusted statement balance. Do not silently force the difference to zero.
 
 ### 14. Sales [Conditional]
 Invoice Date | Invoice No | Customer Name | GSTIN | Product / Service | HSN/SAC | Branch | Quantity | Rate | Taxable Value | CGST | SGST | IGST | Invoice Total (auto)
