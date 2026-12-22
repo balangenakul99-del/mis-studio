@@ -42,9 +42,11 @@ def money_text(value):
 
 
 def read_upload(uploaded, sheet_name, header_row):
+    # Read from immutable bytes so worksheet inspection does not leave the upload cursor at EOF.
+    payload = uploaded.getvalue()
     if uploaded.name.lower().endswith(".csv"):
-        return pd.read_csv(uploaded, header=header_row, dtype=object)
-    return pd.read_excel(uploaded, sheet_name=sheet_name, header=header_row, dtype=object)
+        return pd.read_csv(BytesIO(payload), header=header_row, dtype=object)
+    return pd.read_excel(BytesIO(payload), sheet_name=sheet_name, header=header_row, dtype=object)
 
 
 def make_excel(normalized, findings, totals):
