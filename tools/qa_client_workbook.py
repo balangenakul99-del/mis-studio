@@ -98,7 +98,7 @@ def run_arithmetic_tests() -> int:
         (100.0, 120.0, 20.0, 0.0, 0.0, 100.0),
         # Both reconciling items plus signed other adjustments.
         (100.0, 115.0, 10.0, 5.0, -10.0, 100.0),
-        (100.0, 105.0, 0.0, 0.0, 5.0, 100.0),
+        (100.0, 95.0, 0.0, 0.0, 5.0, 100.0),
     ]
     for books, statement, cheques, deposits, other, expected_adjusted in cash_cases:
         adjusted = adjusted_statement_balance(statement, cheques, deposits, other)
