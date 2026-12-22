@@ -126,7 +126,7 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
         visible_sheets = actual_sheets - {"_MIS_METADATA"}
         if set(result.included_sheets) != visible_sheets:
             result.add("Error", "METADATA_SHEET_MISMATCH", "Included-sheet metadata does not match the workbook's visible sheets.")
-        known_names = REGISTER_NAMES | (set(ALWAYS_INCLUDED) - {"Instructions"})
+        known_names = REGISTER_NAMES | set(ALWAYS_INCLUDED)
         if (set(result.included_sheets) | set(result.excluded_sheets)) - known_names:
             result.add("Error", "METADATA_UNKNOWN_SHEET", "Metadata contains unrecognised sheet names.")
 
