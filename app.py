@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+from io import BytesIO
+from decimal import Decimal, InvalidOperation
+import re
+
+import pandas as pd
+import streamlit as st
+
+
+st.set_page_config(page_title="MIS Studio", page_icon="📊", layout="wide")
+
+st.title("MIS Studio")
+st.caption("Professional management reporting · Trial Balance import and review")
+st.info("MVP · Import and validation only. No figures are automatically corrected and no statutory conclusions are generated.")
+
+NUMERIC_FIELDS = [
+    "Opening Debit", "Opening Credit", "Period Debit", "Period Credit",
+    "Closing Debit", "Closing Credit",
+]
+
+
+def parse_amount(value):
+    """Convert common Indian-format amounts to Decimal; blank values become zero."""
+    if pd.isna(value) or str(value).strip() == "":
+        return Decimal("0")
+    raw = str(value).strip().replace("₹", "").replace("INR", "").replace(",", "")
+    raw = raw.replace(" ", "")
+    negative = raw.startswith("(") and raw.endswith(")")
+    if negative:
+        raw = raw[1:-1]
+    raw = raw.replace("−", "-")
+    try:
+        amount = Decimal(raw)
+    except InvalidOperation as exc:
+        raise ValueError(f"Invalid amount: {value}") from exc
+    return -abs(amount) if negative else amount
+
+
+def money_text(value):
+    return format(value, "f")
+
+
+def read_upload(uploaded, sheet_name, header_row):
+    if uploaded.name.lower().endswith(".csv"):
+        return pd.read_csv(uploaded, header=header_row, dtype=object)
+    return pd.read_excel(uploaded, sheet_name=sheet_name, header=header_row, dtype=object)
+
+
+def make_excel(normalized, findings, totals):
+    output = BytesIO()
+    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+        normalized.to_excel(writer, index=False, sheet_name="Normalized TB")
+        findings.to_excel(writer, index=False, sheet_name="Validation")
+        totals.to_excel(writer, index=False, sheet_name="Control Totals")
+    output.seek(0)
+    return output.getvalue()
+
+
+with st.sidebar:
+    st.header("Reporting profile")
+    company = st.text_input("Company / entity name", placeholder="Enter entity name")
+    period = st.text_input("Reporting period", placeholder="e.g. Month ended 31 December 2026")
+    currency = st.selectbox("Presentation currency", ["INR", "USD", "EUR", "GBP", "Other"])
+    st.caption("Profile details are used for this session only in this MVP.")
+
+uploaded = st.file_uploader("Upload Trial Balance", type=["xlsx", "xlsm", "csv"])
+
+if uploaded:
+    if uploaded.size > 25 * 1024 * 1024:
+        st.error("File exceeds the 25 MB MVP upload limit.")
+        st.stop()
+
+    sheet_name = 0
+    if uploaded.name.lower().endswith((".xlsx", ".xlsm")):
+        try:
+            workbook = pd.ExcelFile(uploaded)
+            sheet_name = st.selectbox("Worksheet", workbook.sheet_names)
+        except Exception as exc:
+            st.error(f"Could not open workbook: {exc}")
+            st.stop()
+
+    header_row = st.number_input("Header row (Excel/CSV row number)", min_value=1, value=1, step=1) - 1
+    try:
+        source = read_upload(uploaded, sheet_name, int(header_row))
+    except Exception as exc:
+        st.error(f"Could not read the selected worksheet: {exc}")
+        st.stop()
+
+    source.columns = [str(c).strip() if not pd.isna(c) else "" for c in source.columns]
+    st.subheader("Source preview")
+    st.dataframe(source.head(12), use_container_width=True)
+
+    columns = ["— Not supplied —"] + [c for c in source.columns if c]
+    st.subheader("Map source columns")
+    st.write("Choose the source column for each field. Account name and closing debit/credit are required for the first release.")
+
+    def mapping_select(label, required=False):
+        choice = st.selectbox(label + (" *" if required else ""), columns, key=f"map_{label}")
+        return None if choice == "— Not supplied —" else choice
+
+    left, right = st.columns(2)
+    with left:
+        account_col = mapping_select("Account Name", True)
+        code_col = mapping_select("Account Code")
+        opening_debit_col = mapping_select("Opening Debit")
+        opening_credit_col = mapping_select("Opening Credit")
+        period_debit_col = mapping_select("Period Debit")
+        period_credit_col = mapping_select("Period Credit")
+    with right:
+        closing_debit_col = mapping_select("Closing Debit", True)
+        closing_credit_col = mapping_select("Closing Credit", True)
+        note_group_col = mapping_select("Note Grouping")
+        sub_note_group_col = mapping_select("Sub-note Grouping")
+
+    selections = {
+        "Account Name": account_col, "Account Code": code_col,
+        "Opening Debit": opening_debit_col, "Opening Credit": opening_credit_col,
+        "Period Debit": period_debit_col, "Period Credit": period_credit_col,
+        "Closing Debit": closing_debit_col, "Closing Credit": closing_credit_col,
+        "Note Grouping": note_group_col, "Sub-note Grouping": sub_note_group_col,
+    }
+    chosen = [v for v in selections.values() if v is not None]
+    if len(chosen) != len(set(chosen)):
+        st.error("A source column has been assigned to more than one field. Each mapped field must use a distinct column.")
+        st.stop()
+
+    if st.button("Normalize and validate", type="primary"):
+        if not all([account_col, closing_debit_col, closing_credit_col]):
+            st.error("Map Account Name, Closing Debit and Closing Credit before continuing.")
+            st.stop()
+
+        normalized = pd.DataFrame()
+        normalized["Source Row"] = range(int(header_row) + 2, int(header_row) + 2 + len(source))
+        normalized["Account Code"] = source[code_col].fillna("").astype(str).str.strip() if code_col else ""
+        normalized["Account Name"] = source[account_col].fillna("").astype(str).str.strip()
+        for field, col in [
+            ("Opening Debit", opening_debit_col), ("Opening Credit", opening_credit_col),
+            ("Period Debit", period_debit_col), ("Period Credit", period_credit_col),
+            ("Closing Debit", closing_debit_col), ("Closing Credit", closing_credit_col),
+        ]:
+            normalized[field] = source[col] if col else ""
+        normalized["Note Grouping"] = source[note_group_col].fillna("").astype(str).str.strip() if note_group_col else ""
+        normalized["Sub-note Grouping"] = source[sub_note_group_col].fillna("").astype(str).str.strip() if sub_note_group_col else ""
+
+        findings = []
+        for idx, row in normalized.iterrows():
+            source_row = int(row["Source Row"])
+            if not row["Account Name"]:
+                findings.append({"Severity":"Error", "Source Row":source_row, "Account": "", "Issue":"Account name is blank."})
+            for field in NUMERIC_FIELDS:
+                try:
+                    normalized.at[idx, field] = money_text(parse_amount(row[field]))
+                except ValueError:
+                    findings.append({"Severity":"Error", "Source Row":source_row, "Account":row["Account Name"], "Issue":f"{field} is not a valid number: {row[field]}"})
+                    normalized.at[idx, field] = "0"
+
+        valid_names = normalized["Account Name"].str.casefold()
+        duplicates = valid_names[valid_names.ne("") & valid_names.duplicated(keep=False)]
+        for idx in duplicates.index:
+            findings.append({"Severity":"Warning", "Source Row":int(normalized.at[idx,"Source Row"]), "Account":normalized.at[idx,"Account Name"], "Issue":"Duplicate account name. Review whether this is intentional; rows have not been merged."})
+
+        for idx, row in normalized.iterrows():
+            if not row["Note Grouping"]:
+                findings.append({"Severity":"Warning", "Source Row":int(row["Source Row"]), "Account":row["Account Name"], "Issue":"Note Grouping is blank; classification requires review."})
+
+        def total(field):
+            return sum((parse_amount(v) for v in normalized[field]), Decimal("0"))
+
+        debit_total = total("Closing Debit")
+        credit_total = total("Closing Credit")
+        difference = debit_total - credit_total
+        totals = pd.DataFrame([
+            {"Control":"Closing Debit Total", "Amount":money_text(debit_total)},
+            {"Control":"Closing Credit Total", "Amount":money_text(credit_total)},
+            {"Control":"Debit less Credit", "Amount":money_text(difference)},
+        ])
+        if difference != 0:
+            findings.append({"Severity":"Error", "Source Row":"—", "Account":"—", "Issue":f"Trial Balance does not balance. Debit less credit = {money_text(difference)}. No automatic adjustment has been made."})
+
+        findings_df = pd.DataFrame(findings, columns=["Severity","Source Row","Account","Issue"])
+        st.session_state["mis_normalized"] = normalized
+        st.session_state["mis_findings"] = findings_df
+        st.session_state["mis_totals"] = totals
+        st.session_state["mis_profile"] = {"company":company, "period":period, "currency":currency}
+
+if "mis_normalized" in st.session_state:
+    normalized = st.session_state["mis_normalized"]
+    findings = st.session_state["mis_findings"]
+    totals = st.session_state["mis_totals"]
+    st.divider()
+    st.subheader("Validation results")
+    errors = int((findings["Severity"] == "Error").sum()) if not findings.empty else 0
+    warnings = int((findings["Severity"] == "Warning").sum()) if not findings.empty else 0
+    a, b, c = st.columns(3)
+    a.metric("Rows imported", len(normalized))
+    b.metric("Errors", errors)
+    c.metric("Warnings", warnings)
+    st.dataframe(totals, use_container_width=True)
+    if findings.empty:
+        st.success("No validation findings were identified by the current MVP checks. This is not an audit or assurance conclusion.")
+    else:
+        st.dataframe(findings, use_container_width=True)
+    st.subheader("Normalized Trial Balance")
+    st.dataframe(normalized, use_container_width=True)
+    st.download_button("Download normalized CSV", normalized.to_csv(index=False).encode("utf-8-sig"), "mis_normalized_trial_balance.csv", "text/csv")
+    st.download_button("Download review workbook", make_excel(normalized, findings, totals), "mis_trial_balance_review.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+else:
+    st.markdown("### First workflow")
+    st.markdown("1. Upload an Excel or CSV Trial Balance.\n2. Select the worksheet and header row.\n3. Map the source columns, including Note Grouping and Sub-note Grouping where available.\n4. Run validation and download the review workbook.")
+    st.caption("Do not upload confidential client data to a public or shared deployment until access controls, storage, retention and hosting arrangements have been reviewed.")
