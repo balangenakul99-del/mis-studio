@@ -7,3 +7,4 @@ Account Code,Account Name,Opening Debit,Opening Credit,Period Debit,Period Credi
 4001,Revenue from Operations,0,0,0,1800000,0,1800000,Income,Revenue from Operations
 5001,Cost of Materials Consumed,0,0,900000,0,900000,0,Expenses,Cost of Materials Consumed
 6001,Employee Benefits Expense,0,0,350000,0,350000,0,Expenses,Employee Benefits Expense
+7001,Retained Earnings,0,350000,0,0,0,350000,Equity,Other Equity
