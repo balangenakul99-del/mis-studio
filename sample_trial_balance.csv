@@ -1,0 +1,9 @@
+Account Code,Account Name,Opening Debit,Opening Credit,Period Debit,Period Credit,Closing Debit,Closing Credit,Note Grouping,Sub-note Grouping
+1001,Cash and Bank,250000,0,1200000,950000,500000,0,Current Assets,Cash and Cash Equivalents
+1101,Trade Receivables,800000,0,600000,450000,950000,0,Current Assets,Trade Receivables
+1201,Inventory,1200000,0,300000,250000,1250000,0,Current Assets,Inventories
+2001,Trade Payables,0,650000,400000,550000,0,800000,Current Liabilities,Trade Payables
+3001,Share Capital,0,1000000,0,0,0,1000000,Equity,Share Capital
+4001,Revenue from Operations,0,0,0,1800000,0,1800000,Income,Revenue from Operations
+5001,Cost of Materials Consumed,0,0,900000,0,900000,0,Expenses,Cost of Materials Consumed
+6001,Employee Benefits Expense,0,0,350000,0,350000,0,Expenses,Employee Benefits Expense
