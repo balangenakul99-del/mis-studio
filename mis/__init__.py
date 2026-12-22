@@ -1,0 +1,1 @@
+"""MIS Studio application package."""
