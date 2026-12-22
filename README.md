@@ -45,3 +45,27 @@ If the Python launcher does not have 3.12 installed, install a supported Python 
 ## Important limitation
 
 This is a development-stage management reporting tool, not an accounting system, statutory filing utility, audit tool, assurance opinion or substitute for professional review. Statutory and regulatory rule packs require current source verification and entity-specific applicability review.
+
+
+## Client Data Collection Workbook v1.0
+
+The repository now includes:
+- `PROJECT_CONTEXT.md` — durable product decisions and Codex instructions.
+- `docs/CLIENT_DATA_COLLECTION_WORKBOOK_SPEC.md` — locked 24-sheet workbook contract.
+- `tools/generate_client_workbook.py` — universal and customised workbook generator.
+
+Generate the universal 24-sheet workbook from the project root:
+
+```bat
+python tools\generate_client_workbook.py
+```
+
+Generate a customised workbook with selected schedules (mandatory sheets and control/guide sheets are retained automatically):
+
+```bat
+python tools\generate_client_workbook.py --mode custom --include-sheets Salary_Register,Debtor_Ageing,Creditor_Ageing,GST
+```
+
+The generator writes `MIS_Studio_Client_Data_Collection_v1.xlsx` by default. Custom mode writes `MIS_Studio_Client_Data_Collection_Custom_v1.xlsx`. Use `--output` to choose another path.
+
+The workbook contains the 24 client-facing sheets plus a hidden technical metadata sheet identifying schema/version and universal/custom mode. Formula outputs are Excel formulas; the MIS importer must independently recompute and validate them rather than trusting cached formula results.
