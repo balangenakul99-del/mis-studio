@@ -34,10 +34,11 @@ class FormulaEngineTests(unittest.TestCase):
         schedules = {
             "Salary_Register": [
                 record("Salary_Register", 6, {
-                    "Basic": 20000, "HRA": 5000, "Other Allowances": 2000,
-                    "Bonus/Incentive": 1000, "Employee PF": 1800,
-                    "Employee ESI": 0, "Professional Tax": 200, "TDS": 500,
-                    "Other Deductions": 0, "Employer PF": 1800, "Employer ESI": 300,
+                    "Actual Basic": 20000, "Actual DA": 2000,
+                    "Basic": 20000, "DA": 2000, "Overtime/Pib": 2500, "Diff.Basic": 400,
+                    "PF": 1800, "ESI": 0, "PT": 200, "IT": 500, "LWF": 100,
+                    "Other Deduction": 0, "Food": 300, "Loan": 1000,
+                    "Advance": 500, "Deduction 1": 150,
                 }),
                 record("Salary_Register", 7, {"Basic": 0}),
                 record("Salary_Register", 8, {}),
@@ -46,11 +47,14 @@ class FormulaEngineTests(unittest.TestCase):
         calculated, findings = validate_and_calculate(schedules, date(2026, 12, 31))
         self.assertEqual(findings, [])
         rows = calculated["Salary_Register"]
-        self.assertEqual(rows[0]["values"]["Gross Pay (auto)"], Decimal("28000"))
-        self.assertEqual(rows[0]["values"]["Net Pay (auto)"], Decimal("25500"))
-        self.assertEqual(rows[0]["values"]["Employer Cost (auto)"], Decimal("30100"))
-        self.assertEqual(rows[1]["values"]["Gross Pay (auto)"], Decimal("0"))
-        self.assertIsNone(rows[2]["values"]["Gross Pay (auto)"])
+        self.assertEqual(rows[0]["values"]["Actual Gross"], Decimal("22000"))
+        self.assertEqual(rows[0]["values"]["Gross Income"], Decimal("24900"))
+        self.assertEqual(rows[0]["values"]["Gross Deduction"], Decimal("4550"))
+        self.assertEqual(rows[0]["values"]["Net Amount"], Decimal("20350"))
+        self.assertEqual(rows[1]["values"]["Gross Income"], Decimal("0"))
+        self.assertIsNone(rows[1]["values"]["Net Amount"])
+        self.assertIsNone(rows[2]["values"]["Actual Gross"])
+        self.assertIsNone(rows[2]["values"]["Gross Income"])
 
     def test_ageing_boundaries_and_signed_single_bucket(self):
         period_end = date(2026, 12, 31)
