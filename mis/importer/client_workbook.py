@@ -25,7 +25,7 @@ FORM_HEADERS = {
 }
 REGISTER_HEADERS = {name: headers for name, _status, headers, _widths, _note in REGISTERS}
 REGISTER_NAMES = set(REGISTER_HEADERS)
-MANDATORY_DATA = {"TB_Current", "Cash_Bank"}
+MANDATORY_DATA = {"TB_Current"}
 VALID_STATUSES = {"Available", "Not applicable", "Not available"}
 PROFILE_REQUIRED = {"Entity name", "Entity type", "Industry", "Accounting framework", "Financial year", "Period start date", "Period end date"}
 DATE_FIELDS = {"Period start date", "Period end date", "Comparative period end date"}
@@ -232,10 +232,15 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
             records: list[dict[str, Any]] = []
             audit_rows: list[dict[str, Any]] = []
             is_statutory = name in STATUTORY_SHEETS
-            first_data_row = 7 if is_statutory else 6
+            # Ordinary register row 5 is a replaceable example slot. Include it only
+            # when the client has replaced the example marker with genuine data.
+            first_data_row = 7 if is_statutory else 5
             row_iter = ws.iter_rows(min_row=first_data_row, max_row=306 if is_statutory else None, max_col=len(headers), values_only=True)
             for row_num, row_values in enumerate(row_iter, start=first_data_row):
                 values = list(row_values)
+                first_value = next((v for v in values if not _is_blank(v)), None)
+                if isinstance(first_value, str) and first_value.strip().upper().startswith("EXAMPLE"):
+                    continue
                 formula_fields = FORMULA_FIELDS.get(name, set())
                 if all(_is_blank(v) or (header in formula_fields and isinstance(v, str) and v.startswith("="))
                        for header, v in zip(headers, values)):
