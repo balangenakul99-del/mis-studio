@@ -73,9 +73,14 @@ class FormulaEngineTests(unittest.TestCase):
         self.assertEqual(rows[3]["values"]["61-90 Days (auto)"], Decimal("300"))
         self.assertEqual(rows[4]["values"]["91-180 Days (auto)"], Decimal("400"))
         self.assertEqual(rows[5]["values"]["Over 180 Days (auto)"], Decimal("500"))
-        for row in rows:
-            buckets = [v for k, v in row["values"].items() if k.endswith("(auto)") and k != "Days Overdue (auto)"]
-            self.assertEqual(sum(v or Decimal(0) for v in buckets), row["values"]["Not Due (auto)"] if row is rows[0] else sum(buckets))
+        expected_totals = [Decimal("-50"), Decimal("100"), Decimal("200"), Decimal("300"), Decimal("400"), Decimal("500")]
+        for row, expected in zip(rows, expected_totals):
+            buckets = [row["values"][name] for name in (
+                "Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)",
+                "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)",
+            )]
+            self.assertEqual(sum(v or Decimal(0) for v in buckets), expected)
+            self.assertEqual(sum(v is not None and v != 0 for v in buckets), 1)
 
     def test_cash_bank_sign_convention(self):
         schedules = {
@@ -123,6 +128,15 @@ class FormulaEngineTests(unittest.TestCase):
         self.assertEqual(calculated["Cash_Bank"][0]["values"], {})
         self.assertEqual({f["code"] for f in findings}, {"NUMERIC_INVALID", "FORMULA_FIELD_OVERWRITTEN"})
         self.assertEqual(findings[0]["row"], 9)
+
+    def test_control_total_difference(self):
+        schedules = {"Control_Totals": [record("Control_Totals", 5, {
+            "Schedule Total": 1250, "TB / Source Total": 1200,
+            "Difference": "=IF(OR(B5=\"\",C5=\"\"),\"\",B5-C5)",
+        })]}
+        calculated, findings = validate_and_calculate(schedules, date(2026, 12, 31))
+        self.assertEqual(findings, [])
+        self.assertEqual(calculated["Control_Totals"][0]["values"]["Difference"], Decimal("50"))
 
     def test_gst_and_budget_formulas(self):
         schedules = {
