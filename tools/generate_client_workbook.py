@@ -420,7 +420,7 @@ def _make_instructions(wb):
         ("Privacy", "Use secure approved channels. Do not send passwords or unnecessary personal identifiers. Do not upload real client data to public repositories."),
         ("Professional review", "Framework applicability, tax positions, legal obligations and accounting judgements require professional confirmation."),
     ]
-    for r, (k, v) in enumerate(rows, 4):
+    for r, (k, v) in enumerate(rows, 22):
         ws.cell(r, 1, k).font = Font(bold=True, color=NAVY)
         ws.cell(r, 1).fill = PatternFill("solid", fgColor=PALE_BLUE)
         ws.cell(r, 2, v).alignment = Alignment(wrap_text=True, vertical="top")
