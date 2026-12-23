@@ -14,7 +14,7 @@ class ClientWorkbookImporterTests(unittest.TestCase):
     def make_workbook(self):
         temp = tempfile.TemporaryDirectory()
         path = Path(temp.name) / "client.xlsx"
-        generate(path)
+        generate(path, mode="custom", include_sheets={"TB_Current", "Cash_Bank"})
         wb = load_workbook(path)
         profile = wb["Entity_Profile"]
         answers = {
