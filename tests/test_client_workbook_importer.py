@@ -74,6 +74,12 @@ class ClientWorkbookImporterTests(unittest.TestCase):
         self.assertEqual(row["values"]["Ledger Code"], "L001")
         self.assertEqual(row["values"]["Opening Debit"], 0)
         self.assertIsNone(row["values"]["Opening Credit"])
+        self.assertEqual(len(result.schedules["Cash_Bank"]), 1)
+        self.assertEqual(
+            result.calculated_schedules["Cash_Bank"][0]["values"]["Unreconciled Difference (auto)"],
+            0,
+        )
+        self.assertEqual(len(result.schedules["Control_Totals"]), 11)
         self.assertTrue(result.ready, [f.code for f in result.errors])
 
     def test_rejects_heading_change(self):
