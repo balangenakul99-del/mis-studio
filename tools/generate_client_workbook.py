@@ -212,7 +212,6 @@ def _make_statutory_register(wb, name, status, headers, widths, note):
             cell = ws.cell(r, col)
             cell.alignment = Alignment(vertical="top", wrap_text=True)
             cell.fill = PatternFill("solid", fgColor=INPUT_YELLOW if col <= input_end else LIGHT_GREY if col <= check_end else PALE_BLUE)
-        ws.cell(r, len(headers), "Pending")
     status_col = get_column_letter(len(headers))
     _list_validation(ws, f"{status_col}7:{status_col}306", ["Pending", "Solved"])
     ws.auto_filter.ref = f"A6:{status_col}306"
