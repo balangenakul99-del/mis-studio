@@ -145,7 +145,7 @@ def run_workbook_checks(path: Path) -> int:
 
 
 def main() -> None:
-    workbook_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("MIS_Studio_Client_Data_Collection_v1.2.xlsx")
+    workbook_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("MIS_Studio_Client_Data_Collection_v1.3.xlsx")
     formula_count = run_workbook_checks(workbook_path)
     arithmetic_count = run_arithmetic_tests()
     print(f"Workbook formula checks: PASS ({formula_count} cells)")
