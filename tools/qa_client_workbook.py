@@ -38,26 +38,6 @@ def check(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
-def ageing_bucket(due_date: date, as_at: date, outstanding: float) -> dict[str, float]:
-    if due_date >= as_at:
-        bucket = "not_due"
-    else:
-        days = (as_at - due_date).days
-        if days <= 30:
-            bucket = "1_30"
-        elif days <= 60:
-            bucket = "31_60"
-        elif days <= 90:
-            bucket = "61_90"
-        elif days <= 180:
-            bucket = "91_180"
-        else:
-            bucket = "over_180"
-    result = {name: 0.0 for name in ("not_due", "1_30", "31_60", "61_90", "91_180", "over_180")}
-    result[bucket] = float(outstanding)
-    return result
-
-
 def adjusted_statement_balance(
     statement: float, cheques_not_presented: float, deposits_not_credited: float, other_items: float = 0
 ) -> float:
@@ -164,7 +144,7 @@ def run_workbook_checks(path: Path) -> int:
 
 
 def main() -> None:
-    workbook_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("MIS_Studio_Client_Data_Collection_v1.1.xlsx")
+    workbook_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("MIS_Studio_Client_Data_Collection_v1.2.xlsx")
     formula_count = run_workbook_checks(workbook_path)
     arithmetic_count = run_arithmetic_tests()
     print(f"Workbook formula checks: PASS ({formula_count} cells)")
