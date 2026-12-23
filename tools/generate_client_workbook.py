@@ -235,18 +235,18 @@ def _make_statutory_register(wb, name, status, headers, widths, note):
             a = "+".join(ref(f"GSTR-1 {tax}") for tax in ("IGST", "CGST", "SGST"))
             b = "+".join(ref(f"GSTR-3B {tax}") for tax in ("IGST", "CGST", "SGST"))
             diff = get_column_letter(check_col["Difference: total GSTR-1 less total GSTR-3B"])
-            formula("Difference: total GSTR-1 less total GSTR-3B", f'=IF(COUNTA(B{r}:G{r})=0,"",({a})-({b}))')
+            formula("Difference: total GSTR-1 less total GSTR-3B", f'=IF(OR(COUNTA(B{r}:D{r})=0,COUNTA(E{r}:G{r})=0),"",({a})-({b}))')
             formula("Check: Review if above tolerance", f'=IF({diff}{r}="","",IF(ABS({diff}{r})>Instructions!$C$4,"Review","OK"))')
         elif name == "GST_Credit_Ledger":
             closing = get_column_letter(check_col["Closing = Opening + Addition - Utilisation"])
             month, source, tax = ref("Month"), ref("Source (Portal/Books)"), ref("Tax Head (IGST/CGST/SGST)")
             formula("Closing = Opening + Addition - Utilisation", f'=IF(COUNTA({ref("Opening")},{ref("Addition")},{ref("Utilisation")})=0,"",{ref("Opening")}+{ref("Addition")}-{ref("Utilisation")})')
-            formula("Books less Portal closing (on Books rows)", f'=IF({source}<>"Books","",IF(COUNTIFS($A$7:$A$306,{month},$B$7:$B$306,"Portal",$C$7:$C$306,{tax},$G$7:$G$306,"<>")=0,"",{closing}{r}-SUMIFS($G$7:$G$306,$A$7:$A$306,{month},$B$7:$B$306,"Portal",$C$7:$C$306,{tax})))')
+            formula("Books less Portal closing (on Books rows)", f'=IF({source}<>"Books","",IF(COUNTIFS($A$7:$A$306,{month},$B$7:$B$306,"Portal",$C$7:$C$306,{tax})=0,"",{closing}{r}-SUMIFS($G$7:$G$306,$A$7:$A$306,{month},$B$7:$B$306,"Portal",$C$7:$C$306,{tax})))')
         elif name == "GST_2B_Amount_Mismatch":
             diff = get_column_letter(check_col["GST difference: books tax less portal tax"])
             books = "+".join(ref(f"Books {tax}") for tax in ("CGST", "SGST", "IGST"))
             portal = "+".join(ref(f"Portal {tax}") for tax in ("CGST", "SGST", "IGST"))
-            formula("GST difference: books tax less portal tax", f'=IF(COUNTA(F{r}:H{r},J{r}:L{r})=0,"",({books})-({portal}))')
+            formula("GST difference: books tax less portal tax", f'=IF(OR(COUNTA(F{r}:H{r})=0,COUNTA(J{r}:L{r})=0),"",({books})-({portal}))')
             formula("Check: Review if above tolerance", f'=IF({diff}{r}="","",IF(ABS({diff}{r})>Instructions!$C$4,"Review","OK"))')
         elif name == "GST_GSTIN_Master":
             wrong, correct = ref("Wrong GSTIN (blank if missing)"), ref("Correct GSTIN")
