@@ -71,6 +71,13 @@ if client_result is not None:
         st.write(", ".join(client_result.included_sheets) or "None")
         st.write("**Excluded sheets**")
         st.write(", ".join(client_result.excluded_sheets) or "None")
+        if client_result.schedule_applicability:
+            st.write("**Statutory applicability**")
+            applicability_rows = [
+                {"Schedule": name, "Applicable?": value}
+                for name, value in sorted(client_result.schedule_applicability.items())
+            ]
+            st.dataframe(pd.DataFrame(applicability_rows), use_container_width=True, hide_index=True)
 
     safe_profile_fields = [
         "Entity name", "Entity type", "Industry", "Accounting framework",
@@ -126,12 +133,30 @@ if client_result is not None:
             key="client_workbook_schedule_preview",
         )
         selected_records = client_result.schedules[selected_schedule]
+        calculated_by_row = {
+            record["source_row"]: record["values"]
+            for record in client_result.calculated_schedules.get(selected_schedule, [])
+        }
         preview_rows = [
-            {"Source Row": record["source_row"], **record["values"]}
+            {
+                "Source Row": record["source_row"],
+                **record["values"],
+                **calculated_by_row.get(record["source_row"], {}),
+            }
             for record in selected_records[:100]
         ]
         st.caption(f"Showing up to 100 of {len(selected_records)} extracted rows. Source row numbers are retained.")
         st.dataframe(pd.DataFrame(preview_rows), use_container_width=True, hide_index=True)
+
+    if client_result.audit_records:
+        with st.expander("Auditor observations and auditee comments", expanded=False):
+            for audit_sheet, audit_rows in sorted(client_result.audit_records.items()):
+                st.markdown(f"**{audit_sheet}**")
+                audit_preview = [
+                    {"Source Row": record["source_row"], **record["values"]}
+                    for record in audit_rows[:100]
+                ]
+                st.dataframe(pd.DataFrame(audit_preview), use_container_width=True, hide_index=True)
 
     if client_result.calculated_schedules:
         with st.expander("Independently recomputed formula outputs", expanded=False):
