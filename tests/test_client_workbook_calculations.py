@@ -85,6 +85,45 @@ class FormulaEngineTests(unittest.TestCase):
         self.assertEqual(findings[0]["code"], "AGEING_TOTAL_INCOMPLETE")
         self.assertEqual(findings[0]["severity"], "Warning")
 
+
+    def test_gst_return_and_2b_checks_use_configured_tolerance(self):
+        schedules = {
+            "GST_1_vs_3B": [record("GST_1_vs_3B", 7, {"GSTR-1 IGST": 100, "GSTR-1 CGST": 20, "GSTR-1 SGST": 20, "GSTR-3B IGST": 100, "GSTR-3B CGST": 10, "GSTR-3B SGST": 10})],
+            "GST_2B_Amount_Mismatch": [record("GST_2B_Amount_Mismatch", 7, {"Books CGST": 20, "Books SGST": 20, "Books IGST": 10, "Portal CGST": 10, "Portal SGST": 10, "Portal IGST": 10})],
+        }
+        calculated, findings = validate_and_calculate(schedules, None, Decimal("10"))
+        self.assertEqual([item["code"] for item in findings], ["GST_RETURN_DIFFERENCE_REVIEW", "GST_2B_TAX_DIFFERENCE_REVIEW"])
+        self.assertEqual(calculated["GST_1_vs_3B"][0]["values"]["Difference: total GSTR-1 less total GSTR-3B"], Decimal("20"))
+        self.assertEqual(calculated["GST_1_vs_3B"][0]["values"]["Check: Review if above tolerance"], "Review")
+        self.assertEqual(calculated["GST_2B_Amount_Mismatch"][0]["values"]["Check: Review if above tolerance"], "Review")
+
+    def test_credit_ledger_recomputes_books_portal_closing_difference(self):
+        schedules = {"GST_Credit_Ledger": [
+            record("GST_Credit_Ledger", 7, {"Month": "Apr-26", "Source (Portal/Books)": "Portal", "Tax Head (IGST/CGST/SGST)": "IGST", "Opening": 100, "Addition": 50, "Utilisation": 20}),
+            record("GST_Credit_Ledger", 8, {"Month": "Apr-26", "Source (Portal/Books)": "Books", "Tax Head (IGST/CGST/SGST)": "IGST", "Opening": 110, "Addition": 50, "Utilisation": 20}),
+        ]}
+        calculated, findings = validate_and_calculate(schedules, None)
+        self.assertEqual(findings, [])
+        self.assertEqual(calculated["GST_Credit_Ledger"][1]["values"]["Closing = Opening + Addition - Utilisation"], Decimal("140"))
+        self.assertEqual(calculated["GST_Credit_Ledger"][1]["values"]["Books less Portal closing (on Books rows)"], Decimal("10"))
+
+    def test_pf_payment_timing_is_indicative_and_challan_is_reconciled(self):
+        schedules = {"PF_Contribution": [record("PF_Contribution", 7, {
+            "Wage Month": date(2026, 11, 1), "Employee Contribution": 50, "Employer Contribution": 50,
+            "Admin Charges": 5, "Challan Amount": 105, "Date of Payment": date(2026, 12, 16),
+        })]}
+        calculated, findings = validate_and_calculate(schedules, None)
+        self.assertEqual(findings, [])
+        values = calculated["PF_Contribution"][0]["values"]
+        self.assertEqual(values["Due Date: 15th of following month"], date(2026, 12, 15))
+        self.assertEqual(values["Payment check: on time/late/not paid"], "Late")
+
+    def test_gstin_length_is_a_review_warning_not_an_error(self):
+        schedules = {"GST_RCM_Invoice": [record("GST_RCM_Invoice", 7, {"GSTIN": "12345"})]}
+        _calculated, findings = validate_and_calculate(schedules, None)
+        self.assertEqual([item["code"] for item in findings], ["GSTIN_LENGTH_REVIEW"])
+        self.assertEqual(findings[0]["severity"], "Warning")
+
     def test_cash_bank_sign_convention(self):
         schedules = {
             "Cash_Bank": [record("Cash_Bank", 6, {
