@@ -445,6 +445,10 @@ def _make_instructions(wb):
     ws["C4"] = 10
     ws["A4"].font = Font(bold=True, color=NAVY)
     ws["C4"].fill = PatternFill("solid", fgColor=INPUT_YELLOW)
+    ws["A7"], ws["B7"], ws["C7"] = "Sheet Name", "Schedule", "Applicable? (Yes/No)"
+    for cell in ws[7][:3]:
+        cell.font = Font(bold=True, color=WHITE)
+        cell.fill = PatternFill("solid", fgColor=BLUE)
     for r, (name, (_inputs, _checks, note)) in enumerate(STATUTORY_SHEETS.items(), 8):
         ws.cell(r, 1, name)
         ws.cell(r, 2, note)
@@ -462,7 +466,7 @@ def _make_instructions(wb):
         ("Mandatory schedules", "Entity_Profile, Data_Availability, TB_Current and Cash_Bank."),
         ("Conditional / optional", "Complete only where applicable. Mark schedule status honestly; Not available is not Not applicable."),
         ("Reporting date", "Period end date in Entity_Profile is the ageing cut-off and reporting as-at date."),
-        ("Formula cells", "Green cells are calculated. Do not overwrite formulas. Yellow cells are client inputs."),
+        ("Formula cells", "Core-register formula cells are green; statutory check columns are grey. Do not overwrite formulas. Yellow cells are client inputs."),
         ("Trial Balance", "Preserve ledger codes, names and debit/credit values. Never insert a balancing figure to force agreement."),
         ("Ageing", "Enter party-wise closing balance and the five client-prepared ageing buckets. The buckets must total the closing balance; no invoice-level or date-based recalculation is performed."),
         ("Blank vs zero", "A blank means not supplied or not applicable; zero is an actual zero. Do not use zero to represent missing data."),
