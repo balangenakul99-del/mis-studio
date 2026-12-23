@@ -354,7 +354,7 @@ def _apply_formulas(wb):
 
 def _make_instructions(wb):
     ws = wb.create_sheet("Instructions")
-    _title(ws, "MIS STUDIO | CLIENT DATA COLLECTION WORKBOOK", "Template v1.1 | Schema MIS_CLIENT_INPUT_V1 | Confidential client input", 2)
+    _title(ws, "MIS STUDIO | CLIENT DATA COLLECTION WORKBOOK", "Template v1.2 | Schema MIS_CLIENT_INPUT_V1 | Confidential client input", 2)
     ws.column_dimensions["A"].width = 28
     ws.column_dimensions["B"].width = 112
     rows = [
@@ -448,8 +448,8 @@ def main():
 
     included = {name.strip() for name in args.include_sheets.split(",") if name.strip()}
     filename = args.output or (
-        "MIS_Studio_Client_Data_Collection_v1.1.xlsx" if args.mode == "universal"
-        else "MIS_Studio_Client_Data_Collection_Custom_v1.1.xlsx"
+        "MIS_Studio_Client_Data_Collection_v1.2.xlsx" if args.mode == "universal"
+        else "MIS_Studio_Client_Data_Collection_Custom_v1.2.xlsx"
     )
     path = generate(Path(filename), args.mode, included)
     print(f"Created: {path.resolve()}")
