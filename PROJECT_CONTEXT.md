@@ -214,3 +214,14 @@ When implementing:
 - Do not silently change the specification; document proposed changes and ask before changing locked column names or semantics.
 - Run tests and report actual commands/results. If unable to run, state that clearly.
 - Never commit client data, secrets or generated client workbooks.
+
+
+## 10. Phase 3 — Financial MIS Engine (active)
+
+Approved development branch: `feature/phase3-financial-mis-engine`, created from `feature/gst-pf-esic-pt-schedules`. Do not merge into `main` without user approval.
+
+The Phase 3 plan is in `docs/PHASE3_FINANCIAL_MIS_PLAN.md`. The first implementation slice (P3.1a) establishes the canonical economic-nature taxonomy and versioned SQLite persistence schema in `mis/mapping/`. It is deliberately separate from statutory presentation taxonomies. The existing `docs/MAPPING_ENGINE_DESIGN.md` remains the detailed mapping-engine design baseline.
+
+Phase 3 controls: local/free-first; deterministic and explainable mapping only; suggestions remain Suggested until explicit approval; suspense and ambiguous balances require review; entity legal form and accounting framework remain separate; no automatic framework applicability, balancing or suspense resolution. Debtor/Creditor ageing remains exactly the seven-column party-wise schedule already specified above.
+
+Phase 1 workbook integration testing is not yet confirmed clean. Phase 3 development should use synthetic fixtures until the client workbook import workflow is validated end-to-end. Never commit client data.
