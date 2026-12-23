@@ -63,6 +63,7 @@ NUMERIC_FIELDS = {
     "Related_Parties": {"Transaction Value", "Closing Balance"},
     "Contingencies": {"Amount"},
     "Operational_KPIs": {"Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"},
+    "Control_Totals": {"Schedule Total", "TB / Source Total"},
 }
 
 DATE_FIELDS = {
@@ -92,6 +93,7 @@ FORMULA_FIELDS = {
     "Segments": {"Result (auto)"},
     "GST": {"Difference (auto)", "ITC Difference (auto)"},
     "TDS_TCS_Income_Tax": {"Difference (auto)"},
+    "Control_Totals": {"Difference"},
 }
 
 
@@ -178,6 +180,11 @@ def _formula_values(sheet: str, values: dict[str, Any], period_end: date | None)
 
     elif sheet == "TDS_TCS_Income_Tax":
         out["Difference (auto)"] = _difference(values, "Amount as per Books", "Amount Paid / Credited")
+
+    elif sheet == "Control_Totals":
+        left = _number(values, "Schedule Total")
+        right = _number(values, "TB / Source Total")
+        out["Difference"] = None if left is None or right is None else left - right
 
     return out
 
