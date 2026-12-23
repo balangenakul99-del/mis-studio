@@ -59,14 +59,14 @@ This workflow is read-only. It does not modify the uploaded workbook, persist cl
 This is a development-stage management reporting tool, not an accounting system, statutory filing utility, audit tool, assurance opinion or substitute for professional review. Statutory and regulatory rule packs require current source verification and entity-specific applicability review.
 
 
-## Client Data Collection Workbook v1.2
+## Client Data Collection Workbook v1.3
 
 The repository now includes:
 - `PROJECT_CONTEXT.md` — durable product decisions and Codex instructions.
 - `docs/CLIENT_DATA_COLLECTION_WORKBOOK_SPEC.md` — locked 24-sheet workbook contract.
 - `tools/generate_client_workbook.py` — universal and customised workbook generator.
 
-Generate the universal 24-sheet workbook from the project root:
+Generate the universal 37-sheet workbook from the project root:
 
 ```bat
 python tools\generate_client_workbook.py
@@ -80,7 +80,7 @@ python tools\generate_client_workbook.py --mode custom --include-sheets Salary_R
 
 The generator writes `MIS_Studio_Client_Data_Collection_v1.3.xlsx` by default. Custom mode writes `MIS_Studio_Client_Data_Collection_Custom_v1.3.xlsx`. Use `--output` to choose another path.
 
-The workbook contains the 24 client-facing sheets plus a hidden technical metadata sheet identifying schema/version and universal/custom mode. Salary_Register v1.1 uses the detailed 58-column payroll layout, with independently recomputed Actual Gross, Gross Income, Gross Deduction and Net Amount. Debtor_Ageing and Creditor_Ageing use a seven-column party-wise layout; the five client-entered ageing buckets are checked against Closing Balance, with no invoice-level or date-based recalculation. Formula outputs are Excel formulas; the MIS importer independently recomputes them rather than trusting cached formula results. Payroll bank and statutory identifiers are confidential personal data; protect the workbook and share only through approved secure channels.
+The workbook contains 37 client-facing sheets plus a hidden technical metadata sheet identifying schema/version and universal/custom mode. v1.3 adds 13 conditional GST, PF, ESIC and PT schedules with separate yellow input, grey check and audit columns. The applicability register is in Instructions!A8:C20, and the default matching tolerance is Instructions!C4. See `docs/STATUTORY_SCHEDULES_V1.3_USER_GUIDE.md` for the full schedule guide. Salary_Register v1.1 uses the detailed 58-column payroll layout, with independently recomputed Actual Gross, Gross Income, Gross Deduction and Net Amount. Debtor_Ageing and Creditor_Ageing use a seven-column party-wise layout; the five client-entered ageing buckets are checked against Closing Balance, with no invoice-level or date-based recalculation. Formula outputs are Excel formulas; the MIS importer independently recomputes them rather than trusting cached formula results. Payroll bank and statutory identifiers are confidential personal data; protect the workbook and share only through approved secure channels.
 
 
 ### Client workbook QA
