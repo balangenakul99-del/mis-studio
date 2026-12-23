@@ -219,6 +219,16 @@ def _make_statutory_register(wb, name, status, headers, widths, note):
             cell = ws.cell(r, col)
             cell.alignment = Alignment(vertical="top", wrap_text=True)
             cell.fill = PatternFill("solid", fgColor=INPUT_YELLOW if col <= input_end else LIGHT_GREY if col <= check_end else PALE_BLUE)
+        for heading in inputs:
+            input_cell = ws.cell(r, input_col[heading])
+            if heading in {"GSTIN", "Wrong GSTIN (blank if missing)", "Correct GSTIN"}:
+                input_cell.number_format = "@"
+            elif heading == "Invoice Date":
+                input_cell.number_format = "dd-mmm-yyyy"
+            elif heading == "Wage Month":
+                input_cell.number_format = "mmm-yyyy"
+            elif heading == "Date of Payment":
+                input_cell.number_format = "dd-mmm-yyyy"
 
         def ref(heading):
             return f"{get_column_letter(input_col[heading])}{r}"
