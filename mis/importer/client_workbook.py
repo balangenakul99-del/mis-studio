@@ -144,10 +144,11 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
             if expected is None:
                 result.add("Error", "SHEET_UNSUPPORTED", "The workbook contains an unsupported included sheet.", name)
                 continue
-            actual = [ws.cell(4, col).value for col in range(1, len(expected) + 1)]
+            header_row = next(ws.iter_rows(min_row=4, max_row=4, values_only=True), ())
+            actual = list(header_row[:len(expected)])
             if actual != expected:
                 result.add("Error", "HEADER_MISMATCH", "Column headings or order do not match the supported v1.0 schema.", name, 4)
-            if any(ws.cell(4, col).value is not None for col in range(len(expected) + 1, ws.max_column + 1)):
+            if any(value is not None for value in header_row[len(expected):]):
                 result.add("Error", "EXTRA_HEADER", "Unexpected additional column heading found.", name, 4)
         if result.errors:
             return result
@@ -198,8 +199,10 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
             ws = wb[name]
             headers = REGISTER_HEADERS[name]
             records: list[dict[str, Any]] = []
-            for row_num in range(6, ws.max_row + 1):
-                values = [ws.cell(row_num, col).value for col in range(1, len(headers) + 1)]
+            for row_num, row_values in enumerate(
+                ws.iter_rows(min_row=6, max_col=len(headers), values_only=True), start=6
+            ):
+                values = list(row_values)
                 if all(_is_blank(v) for v in values):
                     continue
                 records.append({
