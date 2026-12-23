@@ -43,9 +43,6 @@ class ClientWorkbookImporterTests(unittest.TestCase):
                     "Available" if schedule in {"TB_Current", "Cash_Bank"} else "Not available"
                 )
 
-        wb["Instructions"]["C10"] = "Yes"
-        wb["Instructions"]["C16"] = "Yes"
-
         tb = wb["TB_Current"]
         tb.cell(5, 1).value = "EXAMPLE ROW MUST NOT IMPORT"
         tb.cell(6, 1).value = "L001"
@@ -110,6 +107,9 @@ class ClientWorkbookImporterTests(unittest.TestCase):
             if name:
                 availability.cell(row, 3).value = "Available" if name in {"TB_Current", "Cash_Bank", "GST_1_vs_3B", "PF_Contribution"} else "Not available"
 
+
+        wb["Instructions"]["C10"] = "Yes"
+        wb["Instructions"]["C16"] = "Yes"
 
         tb = wb["TB_Current"]
         tb["A6"], tb["B6"] = "L001", "Bank"
