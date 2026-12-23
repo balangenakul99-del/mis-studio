@@ -207,12 +207,54 @@ def _make_statutory_register(wb, name, status, headers, widths, note):
         cell.font = Font(italic=True, color="666666")
     _headers(ws, headers, widths, row=6)
     input_end, check_end = len(inputs), len(inputs) + len(checks)
+    check_col = {heading: input_end + index + 1 for index, heading in enumerate(checks)}
+    input_col = {heading: index + 1 for index, heading in enumerate(inputs)}
     for r in range(7, 307):
         for col in range(1, len(headers) + 1):
             cell = ws.cell(r, col)
             cell.alignment = Alignment(vertical="top", wrap_text=True)
             cell.fill = PatternFill("solid", fgColor=INPUT_YELLOW if col <= input_end else LIGHT_GREY if col <= check_end else PALE_BLUE)
-    status_col = get_column_letter(len(headers))
+
+        def ref(heading):
+            return f"{get_column_letter(input_col[heading])}{r}"
+
+        def formula(heading, expression):
+            col = get_column_letter(check_col[heading])
+            _formula(ws, col, r, expression)
+
+        if name in {"GST_Books_Not_2B", "GST_2B_Not_Books", "GST_RCM_Invoice"}:
+            formula("GSTIN check: length is 15", f'=IF({ref("GSTIN")}="","",IF(LEN(TRIM({ref("GSTIN")}))=15,"OK","Review"))')
+        elif name == "GST_1_vs_3B":
+            a = "+".join(ref(f"GSTR-1 {tax}") for tax in ("IGST", "CGST", "SGST"))
+            b = "+".join(ref(f"GSTR-3B {tax}") for tax in ("IGST", "CGST", "SGST"))
+            diff = get_column_letter(check_col["Difference: total GSTR-1 less total GSTR-3B"])
+            formula("Difference: total GSTR-1 less total GSTR-3B", f'=IF(COUNTA(A{r}:G{r})=0,"",({a})-({b}))')
+            formula("Check: Review if above tolerance", f'=IF({diff}{r}="","",IF(ABS({diff}{r})>Instructions!$C$4,"Review","OK"))')
+        elif name == "GST_Credit_Ledger":
+            closing = get_column_letter(check_col["Closing = Opening + Addition - Utilisation"])
+            month, source, tax = ref("Month"), ref("Source (Portal/Books)"), ref("Tax Head (IGST/CGST/SGST)")
+            formula("Closing = Opening + Addition - Utilisation", f'=IF(COUNTA({month},{source},{tax},{ref("Opening")},{ref("Addition")},{ref("Utilisation")})=0,"",{ref("Opening")}+{ref("Addition")}-{ref("Utilisation")})')
+            formula("Books less Portal closing (on Books rows)", f'=IF({source}<>"Books","",{closing}{r}-SUMIFS($G$7:$G$306,$A$7:$A$306,{month},$B$7:$B$306,"Portal",$C$7:$C$306,{tax}))')
+        elif name == "GST_2B_Amount_Mismatch":
+            diff = get_column_letter(check_col["GST difference: books tax less portal tax"])
+            books = "+".join(ref(f"Books {tax}") for tax in ("CGST", "SGST", "IGST"))
+            portal = "+".join(ref(f"Portal {tax}") for tax in ("CGST", "SGST", "IGST"))
+            formula("GST difference: books tax less portal tax", f'=IF(COUNTA(A{r}:L{r})=0,"",({books})-({portal}))')
+            formula("Check: Review if above tolerance", f'=IF({diff}{r}="","",IF(ABS({diff}{r})>Instructions!$C$4,"Review","OK"))')
+        elif name == "GST_GSTIN_Master":
+            wrong, correct = ref("Wrong GSTIN (blank if missing)"), ref("Correct GSTIN")
+            formula("Check: length, missing in master, or PAN (characters 3-12) differs", f'=IF(AND({wrong}="",{correct}=""),"",IF({correct}="","Missing in master",IF(LEN(TRIM({correct}))<>15,"Review length",IF(AND({wrong}<>"",LEN(TRIM({wrong}))=15,MID(TRIM({wrong}),3,10)<>MID(TRIM({correct}),3,10)),"PAN differs","OK"))))')
+        elif name in {"PF_Contribution", "ESIC_Contribution"}:
+            due_col = get_column_letter(check_col["Due Date: 15th of following month"])
+            challan_col = get_column_letter(check_col["Challan difference"])
+            wage_month = ref("Wage Month")
+            formula("Due Date: 15th of following month", f'=IF({wage_month}="","",DATE(YEAR({wage_month}),MONTH({wage_month})+1,15))')
+            component_names = ("Employee Contribution", "Employer Contribution", "Admin Charges") if name == "PF_Contribution" else ("Employee Contribution", "Employer Contribution")
+            expected = "+".join(ref(item) for item in component_names)
+            formula("Challan difference", f'=IF({ref("Challan Amount")}="","",({expected})-{ref("Challan Amount")})')
+            formula("Payment check: on time/late/not paid", f'=IF({wage_month}="","",IF({ref("Date of Payment")}="","Not paid",IF({ref("Date of Payment")}<={due_col}{r},"On time","Late")))')
+            ws.cell(r, check_col["Due Date: 15th of following month"]).number_format = "dd-mmm-yyyy"
+        status_col = get_column_letter(len(headers))
     _list_validation(ws, f"{status_col}7:{status_col}306", ["Pending", "Solved"])
     ws.auto_filter.ref = f"A6:{status_col}306"
     ws.freeze_panes = "A7"
