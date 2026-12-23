@@ -17,7 +17,11 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
-from mis.importer.statutory_schedules import STATUTORY_SHEETS, statutory_headers
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from mis.statutory_schedules import STATUTORY_SHEETS, statutory_headers
 
 
 FORMULA_CELLS = {
