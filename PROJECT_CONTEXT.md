@@ -95,7 +95,7 @@ A detailed design is in `docs/MAPPING_ENGINE_DESIGN.md`. Core principles:
 The client input workbook is a standardised data contract for the MIS import engine. It contains 37 client-facing sheets (24 original workbook sheets plus 13 statutory schedules), plus hidden technical metadata. The core sheet/column/formula/layout specification is in `docs/CLIENT_DATA_COLLECTION_WORKBOOK_SPEC.md`; the statutory schedule design and user guide are in `docs/STATUTORY_SCHEDULES_V1.3_DESIGN.md` and `docs/STATUTORY_SCHEDULES_V1.3_USER_GUIDE.md`.
 
 ### Delivery modes
-1. Universal workbook: all 24 sheets included.
+1. Universal workbook: all 37 client-facing sheets included.
 2. Customised workbook: generated from the universal master based on client entity type, industry and schedule applicability.
 
 Both modes must use the same versioned schema, canonical sheet names and column definitions for any included schedule. A customised workbook must carry explicit metadata identifying the schema version and intentionally excluded schedules. A missing sheet must never be assumed to mean Not Applicable unless the workbook's configuration explicitly says so.
