@@ -127,6 +127,13 @@ def run_workbook_checks(path: Path) -> int:
         check(actual == ageing_headers, f"{sheet_name} headings do not match the party-wise ageing schema")
         check(workbook[sheet_name]["C6"].value is None, f"{sheet_name} must not contain ageing formulas")
 
+    instruction_headers = [workbook["Instructions"].cell(7, col).value for col in range(1, 4)]
+    check(instruction_headers == ["Sheet Name", "Schedule", "Applicable? (Yes/No)"],
+          f"Instructions applicability headings are incorrect: {instruction_headers!r}")
+    check(workbook["Instructions"]["C4"].value == 10, "Default matching tolerance must be 10")
+    check(workbook["Instructions"]["C8"].value == "No" and workbook["Instructions"]["C20"].value == "No",
+          "Statutory applicability must default to No")
+
     statutory_formula_cells = {
         "GST_Books_Not_2B": ["I7"],
         "GST_2B_Not_Books": ["I7"],
