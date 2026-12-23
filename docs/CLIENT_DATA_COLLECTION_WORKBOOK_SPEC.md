@@ -63,7 +63,7 @@ Counts: 4 Mandatory + 14 Conditional + 4 Optional + 1 Automatic + 1 Guide = 24.
 - Entity_Profile field values are in column B (field labels in column A).
 
 ### Metadata
-Workbook generator must include schema identifier and template version in a hidden metadata sheet or defined workbook metadata that can be reliably read by openpyxl. For this v1.0 contract, an implementation may use a hidden `_MIS_METADATA` sheet with fields `Schema_ID`, `Template_Version`, `Workbook_Mode`, `Included_Sheets`, `Excluded_Sheets`, `Generated_At`. The metadata sheet is technical and is not counted among the 24 client-facing sheets. If exact 24 physical sheets is required by a client, metadata can instead be stored in custom document properties, but the importer must have a reliable fallback.
+Workbook generator must include schema identifier and template version in a hidden metadata sheet or defined workbook metadata that can be reliably read by openpyxl. For this v1.2 contract, an implementation may use a hidden `_MIS_METADATA` sheet with fields `Schema_ID`, `Template_Version`, `Workbook_Mode`, `Included_Sheets`, `Excluded_Sheets`, `Generated_At`. The metadata sheet is technical and is not counted among the 24 client-facing sheets. If exact 24 physical sheets is required by a client, metadata can instead be stored in custom document properties, but the importer must have a reliable fallback.
 
 ## 4. Exact sheet columns
 
