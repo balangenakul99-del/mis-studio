@@ -10,13 +10,18 @@ Examples:
 import argparse
 from datetime import datetime
 from pathlib import Path
+import sys
 
 from openpyxl import Workbook
 from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.utils import get_column_letter
-from mis.importer.statutory_schedules import STATUTORY_SHEETS, statutory_headers
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from mis.statutory_schedules import STATUTORY_SHEETS, statutory_headers
 
 SCHEMA_ID = "MIS_CLIENT_INPUT_V1"
 TEMPLATE_VERSION = "1.3"
