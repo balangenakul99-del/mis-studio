@@ -78,7 +78,7 @@ Generate a customised workbook with selected schedules (mandatory sheets and con
 python tools\generate_client_workbook.py --mode custom --include-sheets Salary_Register,Debtor_Ageing,Creditor_Ageing,GST
 ```
 
-The generator writes `MIS_Studio_Client_Data_Collection_v1.1.xlsx` by default. Custom mode writes `MIS_Studio_Client_Data_Collection_Custom_v1.1.xlsx`. Use `--output` to choose another path.
+The generator writes `MIS_Studio_Client_Data_Collection_v1.2.xlsx` by default. Custom mode writes `MIS_Studio_Client_Data_Collection_Custom_v1.1.xlsx`. Use `--output` to choose another path.
 
 The workbook contains the 24 client-facing sheets plus a hidden technical metadata sheet identifying schema/version and universal/custom mode. Salary_Register v1.1 uses the detailed 58-column payroll layout, with independently recomputed Actual Gross, Gross Income, Gross Deduction and Net Amount. Formula outputs are Excel formulas; the MIS importer independently recomputes them rather than trusting cached formula results. Payroll bank and statutory identifiers are confidential personal data; protect the workbook and share only through approved secure channels.
 
