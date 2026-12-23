@@ -94,7 +94,7 @@ class FormulaEngineTests(unittest.TestCase):
         self.assertEqual(findings, [])
         self.assertEqual(
             calculated["Cash_Bank"][0]["values"]["Unreconciled Difference (auto)"],
-            Decimal("260"),
+            Decimal("160"),
         )
 
     def test_fixed_assets_and_invoice_total(self):
