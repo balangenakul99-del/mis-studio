@@ -5,7 +5,7 @@ Workbook size: **37 client-facing sheets plus hidden metadata**
 Schema identifier: `MIS_CLIENT_INPUT_V1`  
 Template version: `1.3`
 
-This document is authoritative for the 24 core schedules. Preserve sheet names and headings exactly. v1.3 adds 13 conditional statutory schedules for GST, PF, ESIC and PT. Their complete columns, formulas and importer behaviour are defined in `docs/STATUTORY_SCHEDULES_V1.3_DESIGN.md` and `docs/STATUTORY_SCHEDULES_V1.3_USER_GUIDE.md`.
+This document is authoritative for the 24 core workbook sheets. Preserve sheet names and headings exactly. v1.3 adds 13 conditional statutory schedules for GST, PF, ESIC and PT. Their complete columns, formulas and importer behaviour are defined in `docs/STATUTORY_SCHEDULES_V1.3_DESIGN.md` and `docs/STATUTORY_SCHEDULES_V1.3_USER_GUIDE.md`.
 
 ## 1. Workbook modes
 
