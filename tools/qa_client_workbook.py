@@ -19,7 +19,7 @@ from openpyxl import load_workbook
 
 
 FORMULA_CELLS = {
-    "Salary_Register": ["L6", "R6", "U6"],
+    "Salary_Register": ["AE6", "AT6", "BE6", "BF6"],
     "Debtor_Ageing": ["H6", "I6", "J6", "K6", "L6", "M6", "N6"],
     "Creditor_Ageing": ["H6", "I6", "J6", "K6", "L6", "M6", "N6"],
     "Inventory": ["H6", "K6"],
@@ -69,12 +69,16 @@ def adjusted_statement_balance(
 def run_arithmetic_tests() -> int:
     tests = 0
 
-    # Salary calculations.
-    gross = 20_000 + 5_000 + 2_000 + 1_000
-    net = gross - (1_800 + 0 + 200 + 500 + 0)
-    employer_cost = gross + 1_800 + 0
-    check((gross, net, employer_cost) == (28_000, 25_500, 29_800), "Salary calculation failed")
-    tests += 1
+    # Detailed payroll calculations. OT HRS is a quantity, not a monetary component.
+    actual_gross = sum([20_000, 2_000, 5_000, 1_000, 500, 300, 700, 1_500, 2_000, 800, 200])
+    gross_income = sum([20_000, 2_000, 5_000, 1_000, 500, 300, 700, 1_500, 2_000, 800, 200, 2_500, 400])
+    gross_deduction = sum([1_800, 200, 200, 500, 100, 250, 300, 1_000, 500, 150])
+    net_amount = gross_income - gross_deduction
+    check(actual_gross == 34_000, f"Actual Gross failed: {actual_gross}")
+    check(gross_income == 36_900, f"Gross Income failed: {gross_income}")
+    check(gross_deduction == 5_000, f"Gross Deduction failed: {gross_deduction}")
+    check(net_amount == 31_900, f"Net Amount failed: {net_amount}")
+    tests += 4
 
     # Ageing boundaries: day 0 is not due/equal-to-cutoff; overdue ranges are exclusive.
     as_at = date(2026, 3, 31)
@@ -129,7 +133,20 @@ def run_workbook_checks(path: Path) -> int:
     workbook = load_workbook(path, data_only=False, read_only=False)
     check("_MIS_METADATA" in workbook.sheetnames, "Missing _MIS_METADATA sheet")
     check(workbook["_MIS_METADATA"]["B1"].value == "MIS_CLIENT_INPUT_V1", "Unexpected schema ID")
-    check(workbook["_MIS_METADATA"]["B2"].value == "1.0", "Unexpected template version")
+    check(workbook["_MIS_METADATA"]["B2"].value == "1.1", "Unexpected template version")
+    salary_headers = [
+        "Month", "Year", "ID", "Name", "Department", "Location", "Designation", "Bank Name",
+        "Bank A/c No.", "IFSC Code", "PF A/c No.", "UAN No", "ESI No.", "Present Days",
+        "Week off", "PH", "PL", "CL", "SL", "Actual Basic", "Actual DA", "Actual HRA",
+        "Actual CONV", "Actual TA", "Actual SP.ALL", "Actual OTHER.ALL", "Actual BONUS",
+        "Actual SITE.ALLOW.", "Actual ARREARS", "Actual FUEL ALLOW.", "Actual Gross", "Basic",
+        "DA", "HRA", "CONV", "TA", "SP.ALL", "OTHER.ALL", "BONUS", "SITE.ALLOW.",
+        "ARREARS", "FUEL ALLOW.", "OT HRS", "Overtime/Pib", "Diff.Basic", "Gross Income",
+        "PF", "ESI", "PT", "IT", "LWF", "Other Deduction", "Food", "Loan", "Advance",
+        "Deduction 1", "Gross Deduction", "Net Amount",
+    ]
+    actual_headers = [workbook["Salary_Register"].cell(4, col).value for col in range(1, 59)]
+    check(actual_headers == salary_headers, "Salary_Register headings do not match the v1.1 58-column payroll schema")
     checked = 0
     for sheet_name, cells in FORMULA_CELLS.items():
         check(sheet_name in workbook.sheetnames, f"Missing required QA sheet: {sheet_name}")
@@ -149,7 +166,7 @@ def run_workbook_checks(path: Path) -> int:
 
 
 def main() -> None:
-    workbook_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("MIS_Studio_Client_Data_Collection_v1.xlsx")
+    workbook_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("MIS_Studio_Client_Data_Collection_v1.1.xlsx")
     formula_count = run_workbook_checks(workbook_path)
     arithmetic_count = run_arithmetic_tests()
     print(f"Workbook formula checks: PASS ({formula_count} cells)")
