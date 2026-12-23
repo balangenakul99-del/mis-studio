@@ -1,11 +1,11 @@
-# MIS Studio — Client Data Collection Workbook Specification v1.0
+# MIS Studio — Client Data Collection Workbook Specification v1.1
 
 Status: **Locked product specification**  
 Workbook size: **Exactly 24 sheets**  
 Schema identifier: `MIS_CLIENT_INPUT_V1`  
-Template version: `1.0`
+Template version: `1.1`
 
-This document is authoritative for workbook generation and ingestion. Preserve sheet names and headings exactly. Any change requires a schema version change or a documented backward-compatible migration.
+This document is authoritative for workbook generation and ingestion. Preserve sheet names and headings exactly. Template v1.1 updates the Salary_Register schema; older v1.0 workbooks are not accepted as v1.1 unless regenerated using the current template.
 
 ## 1. Workbook modes
 
@@ -87,13 +87,15 @@ Ledger Code | Ledger Name | Primary Group | MIS Group | Opening Debit | Opening 
 Ledger Code | Ledger Name | Primary Group | MIS Group | Opening Debit | Opening Credit | Period Debit | Period Credit | Closing Debit | Closing Credit
 
 ### 6. Salary_Register [Conditional]
-Month | Employee ID | Employee Name | Department | Designation | Branch | Paid Days | Basic | HRA | Other Allowances | Bonus/Incentive | Gross Pay (auto) | Employee PF | Employee ESI | Professional Tax | TDS | Other Deductions | Net Pay (auto) | Employer PF | Employer ESI | Employer Cost (auto)
+Month | Year | ID | Name | Department | Location | Designation | Bank Name | Bank A/c No. | IFSC Code | PF A/c No. | UAN No | ESI No. | Present Days | Week off | PH | PL | CL | SL | Actual Basic | Actual DA | Actual HRA | Actual CONV | Actual TA | Actual SP.ALL | Actual OTHER.ALL | Actual BONUS | Actual SITE.ALLOW. | Actual ARREARS | Actual FUEL ALLOW. | Actual Gross | Basic | DA | HRA | CONV | TA | SP.ALL | OTHER.ALL | BONUS | SITE.ALLOW. | ARREARS | FUEL ALLOW. | OT HRS | Overtime/Pib | Diff.Basic | Gross Income | PF | ESI | PT | IT | LWF | Other Deduction | Food | Loan | Advance | Deduction 1 | Gross Deduction | Net Amount
 
 Formula semantics:
-- Gross Pay = Basic + HRA + Other Allowances + Bonus/Incentive.
-- Net Pay = Gross Pay - Employee PF - Employee ESI - Professional Tax - TDS - Other Deductions.
-- Employer Cost = Gross Pay + Employer PF + Employer ESI.
-- If required inputs are blank, keep formula result blank rather than presenting a false zero. Negative values are not silently corrected; flag for review where unusual.
+- Actual Gross = sum of Actual Basic, Actual DA, Actual HRA, Actual CONV, Actual TA, Actual SP.ALL, Actual OTHER.ALL, Actual BONUS, Actual SITE.ALLOW., Actual ARREARS and Actual FUEL ALLOW.
+- Gross Income = sum of Basic, DA, HRA, CONV, TA, SP.ALL, OTHER.ALL, BONUS, SITE.ALLOW., ARREARS, FUEL ALLOW., Overtime/Pib and Diff.Basic. OT HRS is a quantity and is not added to monetary income.
+- Gross Deduction = PF + ESI + PT + IT + LWF + Other Deduction + Food + Loan + Advance + Deduction 1.
+- Net Amount = Gross Income - Gross Deduction.
+- Formula outputs remain blank when all contributing inputs are blank. Zero is preserved as a supplied value. If Gross Income or Gross Deduction is missing, Net Amount remains blank.
+- Bank A/c No., IFSC Code, PF A/c No., UAN No. and ESI No. are sensitive employee identifiers; use an approved confidential channel and restrict access to the workbook.
 
 ### 7. Salary_Components [Conditional]
 Component Name | Type | Fixed or Variable | TB Ledger Name | Remarks
@@ -267,7 +269,7 @@ Control_Totals is a reconciliation/control page, not a substitute for independen
 6. Missing required sheets/columns produce clear errors.
 7. Blank values remain distinct from numeric zero.
 8. Negative balances and amounts are preserved.
-9. Salary formulas match the stated definitions and leave incomplete rows blank.
+9. Salary formulas match the v1.1 payroll definitions and leave incomplete rows blank.
 10. Ageing uses the profile period end date and allocates each outstanding amount to exactly one bucket.
 11. Inventory, fixed asset, borrowing, cash/bank, invoice, budget, segment and tax formula fields are recomputed and checked.
 12. Control totals expose differences and do not auto-adjust source data.
