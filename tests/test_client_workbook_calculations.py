@@ -63,11 +63,13 @@ class FormulaEngineTests(unittest.TestCase):
                 record("Debtor_Ageing", 6, {"Name of the Party": "Customer A", "Closing Balance": 200, **buckets}),
                 record("Debtor_Ageing", 7, {"Name of the Party": "Customer B", "Closing Balance": 100,
                     "0-45": 100, "46-90": 0, "91-180": 0, "181-365": 0, "Remaining (Oldest)": 0}),
+            ],
+            "Creditor_Ageing": [
                 record("Creditor_Ageing", 6, {"Name of the Party": "Supplier A", "Closing Balance": -50,
                     "0-45": -20, "46-90": -10, "91-180": -10, "181-365": -5, "Remaining (Oldest)": -5}),
                 record("Creditor_Ageing", 7, {"Name of the Party": "Supplier B", "Closing Balance": 100,
                     "0-45": 90, "46-90": 0, "91-180": 0, "181-365": 0, "Remaining (Oldest)": 0}),
-            ]
+            ],
         }
         calculated, findings = validate_and_calculate(schedules, None)
         self.assertEqual(calculated["Debtor_Ageing"][0]["values"], {})
