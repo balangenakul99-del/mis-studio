@@ -2,12 +2,15 @@ from __future__ import annotations
 
 from io import BytesIO
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 import re
+import tempfile
 
 import pandas as pd
 import streamlit as st
 
 from mis.importer.client_workbook import import_client_workbook
+from tools.generate_client_workbook import generate as generate_client_workbook
 
 
 st.set_page_config(page_title="MIS Studio", page_icon="📊", layout="wide")
@@ -18,6 +21,23 @@ st.info("MVP · Import and validation only. No figures are automatically correct
 
 st.header("Client Data Collection Workbook")
 st.caption("Read-only validation and preview of MIS_CLIENT_INPUT_V1 workbooks. The uploaded workbook is not modified and no client data is saved.")
+
+@st.cache_data
+def get_base_client_workbook():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        output_path = Path(temp_dir) / "MIS_Studio_Client_Data_Collection_v1.xlsx"
+        generate_client_workbook(output_path, mode="universal")
+        return output_path.read_bytes()
+
+
+st.markdown("Download the blank standard workbook, complete the applicable schedules, and upload the filled file below.")
+st.download_button(
+    "Download base Excel workbook",
+    data=get_base_client_workbook(),
+    file_name="MIS_Studio_Client_Data_Collection_v1.xlsx",
+    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    key="download_base_client_workbook",
+)
 client_upload = st.file_uploader(
     "Upload client data collection workbook",
     type=["xlsx", "xlsm"],
