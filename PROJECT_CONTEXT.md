@@ -188,7 +188,7 @@ Previously planned stages:
 - M5: sample tests and integration.
 
 Workbook workstream:
-1. Lock and document the 24-sheet workbook contract.
+1. Lock and document the 24-sheet core workbook contract.
 2. Build universal Excel workbook generator.
 3. Build customised workbook generator using the same schema.
 4. Build workbook validator/importer that detects schema version, exact sheet names, row offsets, required sheets/columns, formula fields, data types and data quality.
