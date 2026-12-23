@@ -10,7 +10,7 @@ from typing import Any
 from openpyxl import load_workbook
 from tools.generate_client_workbook import REGISTERS, SCHEMA_ID, TEMPLATE_VERSION, ALWAYS_INCLUDED
 from mis.importer.calculations import FORMULA_FIELDS, parse_date, validate_and_calculate
-from mis.importer.statutory_schedules import STATUTORY_SHEETS, statutory_input_headers, statutory_check_headers, AUDIT_FIELDS
+from mis.statutory_schedules import STATUTORY_SHEETS, statutory_input_headers, statutory_check_headers, AUDIT_FIELDS
 
 ENTITY_FIELDS = [
     "Entity name", "Entity type", "Industry", "PAN", "GSTIN",
