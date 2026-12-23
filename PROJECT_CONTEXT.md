@@ -90,9 +90,9 @@ A detailed design is in `docs/MAPPING_ENGINE_DESIGN.md`. Core principles:
 - SQLite is the initial local persistence layer.
 - Do not automatically resolve suspense or infer legal framework applicability.
 
-## 8. Client Data Collection Workbook — v1.2 contract
+## 8. Client Data Collection Workbook — v1.3 contract
 
-The client input workbook is a standardised data contract for the MIS import engine. It contains exactly 24 sheets. The complete, authoritative sheet/column/formula/layout specification is in `docs/CLIENT_DATA_COLLECTION_WORKBOOK_SPEC.md`.
+The client input workbook is a standardised data contract for the MIS import engine. It contains 37 client-facing sheets (24 core schedules plus 13 statutory schedules), plus hidden technical metadata. The core sheet/column/formula/layout specification is in `docs/CLIENT_DATA_COLLECTION_WORKBOOK_SPEC.md`; the statutory schedule design and user guide are in `docs/STATUTORY_SCHEDULES_V1.3_DESIGN.md` and `docs/STATUTORY_SCHEDULES_V1.3_USER_GUIDE.md`.
 
 ### Delivery modes
 1. Universal workbook: all 24 sheets included.
@@ -102,14 +102,15 @@ Both modes must use the same versioned schema, canonical sheet names and column 
 
 ### Sheet status counts
 - Mandatory: 4 sheets — Entity_Profile, Data_Availability, TB_Current, Cash_Bank.
-- Conditional: 14 sheets — TB_Comparative, Salary_Register, Salary_Components, Debtor_Ageing, Creditor_Ageing, Inventory, Fixed_Assets, Borrowings, Sales, Purchases, GST, TDS_TCS_Income_Tax, Related_Parties, Contingencies.
+- Conditional: 27 sheets — the 14 core conditional schedules plus GST_Books_Not_2B, GST_2B_Not_Books, GST_1_vs_3B, GST_Credit_Ledger, GST_2B_Amount_Mismatch, GST_RCM_Invoice, GST_RCM_Pending, GST_GSTIN_Master, PF_Contribution, PF_Short_NonDeduction, ESIC_Contribution, ESIC_Short_NonDeduction and PT_NonDeduction.
 - Optional: 4 sheets — Budget_Forecast, Cash_Flow_Support, Segments, Operational_KPIs.
 - Automatic: 1 sheet — Control_Totals.
 - Instructions: 1 sheet — Instructions.
-- Total: 24.
+- Total: 37 client-facing sheets.
 
 ### Workbook layout contract
-- Register sheets: title row 1; note/instruction row 2; headings row 4; example row 5; actual data starts row 6. Importer MUST ignore row 5.
+- Core register sheets: title row 1; note/instruction row 2; headings row 4; example row 5; actual data starts row 6. Importer MUST ignore row 5.
+- Statutory GST/PF/ESIC/PT schedules: title row 1; note row 2; example marker row 4; headings row 6; actual data rows 7–306. Importer MUST ignore row 4 and grey check columns, and preserve the three audit columns separately.
 - Form sheets (Entity_Profile, Data_Availability, Control_Totals): headings row 4; actual data starts row 5.
 - Entity_Profile responses are in column B.
 - Preserve sheet names and column headings exactly as defined in the workbook spec.
@@ -118,6 +119,7 @@ Both modes must use the same versioned schema, canonical sheet names and column 
 - Formulas must be prefilled sufficiently for practical client entry; Excel Table calculated-column behaviour may be used if it remains compatible with the importer.
 
 ### Formula and data safeguards
+- v1.3 adds 13 conditional statutory schedules for GST, PF, ESIC and PT. Instructions!C4 is the default matching tolerance (10); Instructions!A8:C20 records applicability (Yes/No). A Review result is a prompt for examination, not an automatic violation. PF/ESIC due-date outputs are indicative and require checking current rules and notifications.
 - Debtor_Ageing and Creditor_Ageing use the seven-column party-wise format: Name of the Party, Closing Balance, 0-45, 46-90, 91-180, 181-365, Remaining (Oldest). The five client-entered buckets must total Closing Balance; no date-based or invoice-level recalculation.
 - Blank values must not be interpreted as zero unless the field definition explicitly says so. Formula blanks should remain blank when required inputs are missing.
 - Preserve negative amounts and signs.
