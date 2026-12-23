@@ -47,7 +47,7 @@ def parse_date(value: Any) -> date | None:
 NUMERIC_FIELDS = {
     "TB_Current": {"Opening Debit", "Opening Credit", "Period Debit", "Period Credit", "Closing Debit", "Closing Credit"},
     "TB_Comparative": {"Opening Debit", "Opening Credit", "Period Debit", "Period Credit", "Closing Debit", "Closing Credit"},
-    "Salary_Register": {"Paid Days", "Basic", "HRA", "Other Allowances", "Bonus/Incentive", "Employee PF", "Employee ESI", "Professional Tax", "TDS", "Other Deductions", "Employer PF", "Employer ESI"},
+    "Salary_Register": {"Present Days", "Week off", "PH", "PL", "CL", "SL", "Actual Basic", "Actual DA", "Actual HRA", "Actual CONV", "Actual TA", "Actual SP.ALL", "Actual OTHER.ALL", "Actual BONUS", "Actual SITE.ALLOW.", "Actual ARREARS", "Actual FUEL ALLOW.", "Basic", "DA", "HRA", "CONV", "TA", "SP.ALL", "OTHER.ALL", "BONUS", "SITE.ALLOW.", "ARREARS", "FUEL ALLOW.", "OT HRS", "Overtime/Pib", "Diff.Basic", "PF", "ESI", "PT", "IT", "LWF", "Other Deduction", "Food", "Loan", "Advance", "Deduction 1"},
     "Debtor_Ageing": {"Invoice Amount", "Outstanding Amount"},
     "Creditor_Ageing": {"Invoice Amount", "Outstanding Amount"},
     "Inventory": {"Quantity", "Unit Cost", "Net Realisable Value (total)"},
@@ -80,7 +80,7 @@ DATE_FIELDS = {
 }
 
 FORMULA_FIELDS = {
-    "Salary_Register": {"Gross Pay (auto)", "Net Pay (auto)", "Employer Cost (auto)"},
+    "Salary_Register": {"Actual Gross", "Gross Income", "Gross Deduction", "Net Amount"},
     "Debtor_Ageing": {"Days Overdue (auto)", "Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)"},
     "Creditor_Ageing": {"Days Overdue (auto)", "Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)"},
     "Inventory": {"Stock Value (auto)", "Age in Days (auto)"},
@@ -121,12 +121,25 @@ def _difference(values: dict[str, Any], left: str, right: str) -> Decimal | None
 def _formula_values(sheet: str, values: dict[str, Any], period_end: date | None) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if sheet == "Salary_Register":
-        gross = _sum_fields(values, ("Basic", "HRA", "Other Allowances", "Bonus/Incentive"))
-        out["Gross Pay (auto)"] = gross
-        deductions = _sum_fields(values, ("Employee PF", "Employee ESI", "Professional Tax", "TDS", "Other Deductions"))
-        out["Net Pay (auto)"] = None if gross is None else gross - (deductions or Decimal(0))
-        employer = _sum_fields(values, ("Employer PF", "Employer ESI"))
-        out["Employer Cost (auto)"] = None if gross is None else gross + (employer or Decimal(0))
+        actual_components = (
+            "Actual Basic", "Actual DA", "Actual HRA", "Actual CONV", "Actual TA",
+            "Actual SP.ALL", "Actual OTHER.ALL", "Actual BONUS", "Actual SITE.ALLOW.",
+            "Actual ARREARS", "Actual FUEL ALLOW.",
+        )
+        income_components = (
+            "Basic", "DA", "HRA", "CONV", "TA", "SP.ALL", "OTHER.ALL", "BONUS",
+            "SITE.ALLOW.", "ARREARS", "FUEL ALLOW.", "Overtime/Pib", "Diff.Basic",
+        )
+        deduction_components = (
+            "PF", "ESI", "PT", "IT", "LWF", "Other Deduction", "Food", "Loan",
+            "Advance", "Deduction 1",
+        )
+        out["Actual Gross"] = _sum_fields(values, actual_components)
+        out["Gross Income"] = _sum_fields(values, income_components)
+        out["Gross Deduction"] = _sum_fields(values, deduction_components)
+        income = out["Gross Income"]
+        deductions = out["Gross Deduction"]
+        out["Net Amount"] = None if income is None or deductions is None else income - deductions
 
     elif sheet in {"Debtor_Ageing", "Creditor_Ageing"}:
         due = parse_date(values.get("Due Date"))
