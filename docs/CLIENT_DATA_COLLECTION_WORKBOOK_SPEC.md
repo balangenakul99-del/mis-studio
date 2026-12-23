@@ -1,19 +1,19 @@
-# MIS Studio — Client Data Collection Workbook Specification v1.2
+# MIS Studio — Client Data Collection Workbook Specification v1.3
 
 Status: **Locked product specification**  
-Workbook size: **Exactly 24 sheets**  
+Workbook size: **37 client-facing sheets plus hidden metadata**  
 Schema identifier: `MIS_CLIENT_INPUT_V1`  
-Template version: `1.2`
+Template version: `1.3`
 
-This document is authoritative for workbook generation and ingestion. Preserve sheet names and headings exactly. Template v1.3 updates the Debtor_Ageing and Creditor_Ageing schemas; older v1.0 and v1.1 workbooks are not accepted as v1.2 unless regenerated using the current template.
+This document is authoritative for the 24 core schedules. Preserve sheet names and headings exactly. v1.3 adds 13 conditional statutory schedules for GST, PF, ESIC and PT. Their complete columns, formulas and importer behaviour are defined in `docs/STATUTORY_SCHEDULES_V1.3_DESIGN.md` and `docs/STATUTORY_SCHEDULES_V1.3_USER_GUIDE.md`.
 
 ## 1. Workbook modes
 
 ### Universal mode
-Includes all 24 sheets for every client.
+Includes all 37 client-facing sheets for every client.
 
 ### Customised mode
-Generated from the universal schema according to entity type, industry and schedule applicability. It may omit irrelevant conditional/optional sheets, but must preserve exact names, headers and semantics for every included sheet. Include a metadata/configuration record listing included and intentionally excluded sheets. The importer must not infer Not Applicable from an unexplained missing sheet.
+Generated from the universal schema according to entity type, industry and schedule applicability. It may omit irrelevant conditional/optional sheets, but must preserve exact names, headers and semantics for every included sheet. Include a metadata/configuration record listing included and intentionally excluded sheets. The importer must not infer Not Applicable from an unexplained missing sheet. Instructions!C4 stores the matching tolerance (default 10), and Instructions!A8:C20 records statutory schedule applicability as Yes/No.
 
 ## 2. Sheet classification
 
@@ -42,11 +42,26 @@ Generated from the universal schema according to entity type, industry and sched
 | 21 | Related_Parties | Conditional | Register |
 | 22 | Contingencies | Conditional | Register |
 | 23 | Operational_KPIs | Optional | Register |
-| 24 | Control_Totals | Automatic | Form / calculated controls |
+| 24 | GST_Books_Not_2B | Conditional | Statutory register |
+| 25 | GST_2B_Not_Books | Conditional | Statutory register |
+| 26 | GST_1_vs_3B | Conditional | Statutory register |
+| 27 | GST_Credit_Ledger | Conditional | Statutory register |
+| 28 | GST_2B_Amount_Mismatch | Conditional | Statutory register |
+| 29 | GST_RCM_Invoice | Conditional | Statutory register |
+| 30 | GST_RCM_Pending | Conditional | Statutory register |
+| 31 | GST_GSTIN_Master | Conditional | Statutory register |
+| 32 | PF_Contribution | Conditional | Statutory register |
+| 33 | PF_Short_NonDeduction | Conditional | Statutory register |
+| 34 | ESIC_Contribution | Conditional | Statutory register |
+| 35 | ESIC_Short_NonDeduction | Conditional | Statutory register |
+| 36 | PT_NonDeduction | Conditional | Statutory register |
+| 37 | Control_Totals | Automatic | Form / calculated controls |
 
-Counts: 4 Mandatory + 14 Conditional + 4 Optional + 1 Automatic + 1 Guide = 24.
+Counts: 4 Mandatory + 27 Conditional + 4 Optional + 1 Automatic + 1 Guide = 37.
 
 ## 3. Layout and import contract
+
+The 13 statutory schedules use a separate row layout: row 1 title, row 2 note, row 4 example marker, row 6 exact headings and rows 7–306 for client data. Yellow columns are client inputs, grey columns are calculated checks, and the last three columns are Auditor's Observation, Auditee's Comment and Status (Pending/Solved). The importer ignores row 4, excludes grey checks from source inputs and preserves audit fields separately. See the statutory schedule design and user guide for exact field-level definitions.
 
 ### Register sheets
 - Row 1: title.
@@ -63,7 +78,7 @@ Counts: 4 Mandatory + 14 Conditional + 4 Optional + 1 Automatic + 1 Guide = 24.
 - Entity_Profile field values are in column B (field labels in column A).
 
 ### Metadata
-Workbook generator must include schema identifier and template version in a hidden metadata sheet or defined workbook metadata that can be reliably read by openpyxl. For this v1.2 contract, an implementation may use a hidden `_MIS_METADATA` sheet with fields `Schema_ID`, `Template_Version`, `Workbook_Mode`, `Included_Sheets`, `Excluded_Sheets`, `Generated_At`. The metadata sheet is technical and is not counted among the 24 client-facing sheets. If exact 24 physical sheets is required by a client, metadata can instead be stored in custom document properties, but the importer must have a reliable fallback.
+Workbook generator must include schema identifier and template version in a hidden metadata sheet or defined workbook metadata that can be reliably read by openpyxl. For this v1.3 contract, an implementation may use a hidden `_MIS_METADATA` sheet with fields `Schema_ID`, `Template_Version`, `Workbook_Mode`, `Included_Sheets`, `Excluded_Sheets`, `Generated_At`. The metadata sheet is technical and is not counted among the 37 client-facing sheets. If exact 24 physical sheets is required by a client, metadata can instead be stored in custom document properties, but the importer must have a reliable fallback.
 
 ## 4. Exact sheet columns
 
@@ -213,7 +228,7 @@ KPI Name | Unit | Branch / Department | Apr | May | Jun | Jul | Aug | Sep | Oct 
 
 KPI definitions and calculation/source notes should be provided in Remarks or a linked KPI dictionary. Do not compare inconsistent units or definitions.
 
-### 24. Control_Totals [Automatic]
+### 37. Control_Totals [Automatic]
 Controls:
 - TB Current: debit vs credit
 - TB Comparative: debit vs credit
@@ -260,7 +275,7 @@ Control_Totals is a reconciliation/control page, not a substitute for independen
 
 ## 7. Acceptance tests
 
-1. Workbook has all 24 client-facing sheets in the specified order.
+1. Workbook has all 37 client-facing sheets in the specified order.
 2. Sheet names and column headings match this spec exactly.
 3. Register data import begins at row 6; row 5 example is always ignored.
 4. Form data begins at row 5; Entity_Profile values are read from column B.
