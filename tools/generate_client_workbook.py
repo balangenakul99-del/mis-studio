@@ -291,6 +291,8 @@ def _make_control_totals(wb):
 
 def _apply_formulas(wb):
     for name in ("Salary_Register",):
+        if name not in wb.sheetnames:
+            continue
         ws = wb[name]
         for r in range(6, FORMULA_ROWS + 6):
             _formula(ws, "L", r, f'=IF(COUNTA(H{r}:K{r})=0,"",SUM(H{r}:K{r}))')
@@ -298,6 +300,8 @@ def _apply_formulas(wb):
             _formula(ws, "U", r, f'=IF(L{r}="","",L{r}+SUM(S{r}:T{r}))')
 
     for name in ("Debtor_Ageing", "Creditor_Ageing"):
+        if name not in wb.sheetnames:
+            continue
         ws = wb[name]
         for r in range(6, FORMULA_ROWS + 6):
             _formula(ws, "H", r, f'=IF(OR(E{r}="",Entity_Profile!$B$14=""),"",MAX(0,Entity_Profile!$B$14-E{r}))')
@@ -309,44 +313,54 @@ def _apply_formulas(wb):
             _formula(ws, "M", r, f'=IF(OR(G{r}="",E{r}="",Entity_Profile!$B$14=""),"",IF(AND(H{r}>=91,H{r}<=180),G{r},0))')
             _formula(ws, "N", r, f'=IF(OR(G{r}="",E{r}="",Entity_Profile!$B$14=""),"",IF(H{r}>180,G{r},0))')
 
-    ws = wb["Inventory"]
-    for r in range(6, FORMULA_ROWS + 6):
-        _formula(ws, "H", r, f'=IF(OR(F{r}="",G{r}=""),"",F{r}*G{r})')
-        _formula(ws, "K", r, f'=IF(OR(J{r}="",Entity_Profile!$B$14=""),"",MAX(0,Entity_Profile!$B$14-J{r}))')
+    if "Inventory" in wb.sheetnames:
+        ws = wb["Inventory"]
+        for r in range(6, FORMULA_ROWS + 6):
+            _formula(ws, "H", r, f'=IF(OR(F{r}="",G{r}=""),"",F{r}*G{r})')
+            _formula(ws, "K", r, f'=IF(OR(J{r}="",Entity_Profile!$B$14=""),"",MAX(0,Entity_Profile!$B$14-J{r}))')
 
-    ws = wb["Fixed_Assets"]
-    for r in range(6, FORMULA_ROWS + 6):
-        _formula(ws, "I", r, f'=IF(COUNTA(F{r}:H{r})=0,"",F{r}+G{r}-H{r})')
-        _formula(ws, "M", r, f'=IF(COUNTA(J{r}:L{r})=0,"",J{r}+K{r}-L{r})')
-        _formula(ws, "N", r, f'=IF(OR(I{r}="",M{r}=""),"",I{r}-M{r})')
+    if "Fixed_Assets" in wb.sheetnames:
+        ws = wb["Fixed_Assets"]
+        for r in range(6, FORMULA_ROWS + 6):
+            _formula(ws, "I", r, f'=IF(COUNTA(F{r}:H{r})=0,"",F{r}+G{r}-H{r})')
+            _formula(ws, "M", r, f'=IF(COUNTA(J{r}:L{r})=0,"",J{r}+K{r}-L{r})')
+            _formula(ws, "N", r, f'=IF(OR(I{r}="",M{r}=""),"",I{r}-M{r})')
 
-    ws = wb["Borrowings"]
-    for r in range(6, FORMULA_ROWS + 6):
-        _formula(ws, "H", r, f'=IF(COUNTA(E{r}:G{r})=0,"",E{r}+F{r}-G{r})')
+    if "Borrowings" in wb.sheetnames:
+        ws = wb["Borrowings"]
+        for r in range(6, FORMULA_ROWS + 6):
+            _formula(ws, "H", r, f'=IF(COUNTA(E{r}:G{r})=0,"",E{r}+F{r}-G{r})')
 
-    ws = wb["Cash_Bank"]
-    for r in range(6, FORMULA_ROWS + 6):
-        _formula(ws, "I", r, f'=IF(COUNTA(D{r}:H{r})=0,"",D{r}-(E{r}-F{r}+G{r}+H{r}))')
+    if "Cash_Bank" in wb.sheetnames:
+        ws = wb["Cash_Bank"]
+        for r in range(6, FORMULA_ROWS + 6):
+            _formula(ws, "I", r, f'=IF(COUNTA(D{r}:H{r})=0,"",D{r}-(E{r}-F{r}+G{r}+H{r}))')
 
     for name in ("Sales", "Purchases"):
+        if name not in wb.sheetnames:
+            continue
         ws = wb[name]
         for r in range(6, FORMULA_ROWS + 6):
             _formula(ws, "N", r, f'=IF(COUNTA(J{r}:M{r})=0,"",SUM(J{r}:M{r}))')
 
-    ws = wb["Budget_Forecast"]
-    for r in range(6, FORMULA_ROWS + 6):
-        _formula(ws, "P", r, f'=IF(COUNTA(D{r}:O{r})=0,"",SUM(D{r}:O{r}))')
+    if "Budget_Forecast" in wb.sheetnames:
+        ws = wb["Budget_Forecast"]
+        for r in range(6, FORMULA_ROWS + 6):
+            _formula(ws, "P", r, f'=IF(COUNTA(D{r}:O{r})=0,"",SUM(D{r}:O{r}))')
 
-    ws = wb["Segments"]
-    for r in range(6, FORMULA_ROWS + 6):
-        _formula(ws, "G", r, f'=IF(COUNTA(D{r}:F{r})=0,"",D{r}-E{r}-F{r})')
+    if "Segments" in wb.sheetnames:
+        ws = wb["Segments"]
+        for r in range(6, FORMULA_ROWS + 6):
+            _formula(ws, "G", r, f'=IF(COUNTA(D{r}:F{r})=0,"",D{r}-E{r}-F{r})')
 
-    ws = wb["GST"]
-    for r in range(6, FORMULA_ROWS + 6):
-        _formula(ws, "E", r, f'=IF(COUNTA(C{r}:D{r})=0,"",C{r}-D{r})')
-        _formula(ws, "I", r, f'=IF(COUNTA(G{r}:H{r})=0,"",G{r}-H{r})')
+    if "GST" in wb.sheetnames:
+        ws = wb["GST"]
+        for r in range(6, FORMULA_ROWS + 6):
+            _formula(ws, "E", r, f'=IF(COUNTA(C{r}:D{r})=0,"",C{r}-D{r})')
+            _formula(ws, "I", r, f'=IF(COUNTA(G{r}:H{r})=0,"",G{r}-H{r})')
 
-    ws = wb["TDS_TCS_Income_Tax"]
+    if "TDS_TCS_Income_Tax" in wb.sheetnames:
+        ws = wb["TDS_TCS_Income_Tax"]
     for r in range(6, FORMULA_ROWS + 6):
         _formula(ws, "F", r, f'=IF(COUNTA(D{r}:E{r})=0,"",D{r}-E{r})')
 
