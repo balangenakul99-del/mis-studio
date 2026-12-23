@@ -202,7 +202,7 @@ def _formula_values(sheet: str, values: dict[str, Any], period_end: date | None)
     return out
 
 
-def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_end_value: Any):
+def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_end_value: Any, matching_tolerance: Any = Decimal("10")):
     """Return calculated rows and safe findings; raw schedule values are never modified."""
     findings: list[dict[str, Any]] = []
     calculated: dict[str, list[dict[str, Any]]] = {}
@@ -258,18 +258,18 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
             if sheet == "GST_1_vs_3B" and not invalid_fields:
                 g1 = _sum_fields(values, ("GSTR-1 IGST", "GSTR-1 CGST", "GSTR-1 SGST"))
                 g3 = _sum_fields(values, ("GSTR-3B IGST", "GSTR-3B CGST", "GSTR-3B SGST"))
-                if g1 is not None and g3 is not None and abs(g1 - g3) > Decimal("10"):
+                if g1 is not None and g3 is not None and abs(g1 - g3) > parse_decimal(matching_tolerance):
                     findings.append({"severity": "Warning", "code": "GST_RETURN_DIFFERENCE_REVIEW", "message": "GSTR-1 and GSTR-3B totals differ; review the difference against the workbook tolerance.", "sheet": sheet, "row": record["source_row"]})
             if sheet == "GST_2B_Amount_Mismatch" and not invalid_fields:
                 books = _sum_fields(values, ("Books CGST", "Books SGST", "Books IGST"))
                 portal = _sum_fields(values, ("Portal CGST", "Portal SGST", "Portal IGST"))
-                if books is not None and portal is not None and abs(books - portal) > Decimal("10"):
+                if books is not None and portal is not None and abs(books - portal) > parse_decimal(matching_tolerance):
                     findings.append({"severity": "Warning", "code": "GST_2B_TAX_DIFFERENCE_REVIEW", "message": "Books and portal tax amounts differ; review the invoice against the workbook tolerance.", "sheet": sheet, "row": record["source_row"]})
             if sheet in {"PF_Contribution", "ESIC_Contribution"} and not invalid_fields:
                 fields = ("Employee Contribution", "Employer Contribution", "Admin Charges") if sheet == "PF_Contribution" else ("Employee Contribution", "Employer Contribution")
                 expected = _sum_fields(values, fields)
                 challan = _number(values, "Challan Amount")
-                if expected is not None and challan is not None and abs(expected - challan) > Decimal("10"):
+                if expected is not None and challan is not None and abs(expected - challan) > parse_decimal(matching_tolerance):
                     findings.append({"severity": "Warning", "code": "STATUTORY_CHALLAN_DIFFERENCE_REVIEW", "message": "Challan amount differs from contribution components; review the difference.", "sheet": sheet, "row": record["source_row"]})
             # Party-wise ageing is client-prepared. Check only that the five buckets add to Closing Balance.
             if sheet in {"Debtor_Ageing", "Creditor_Ageing"} and not invalid_fields:
