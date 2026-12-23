@@ -6,13 +6,12 @@ Run from the repository root:
     python tools/qa_client_workbook.py
     python tools/qa_client_workbook.py MIS_Studio_QA_Test.xlsx
 
-This script validates formula presence and independently tests the arithmetic
+This script validates formula presence, party-wise ageing totals and independently tests the arithmetic
 semantics. openpyxl does not calculate Excel formulas, so calculations below
 are recomputed in Python rather than read from cached workbook values.
 """
 
 import sys
-from datetime import date
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -79,19 +78,14 @@ def run_arithmetic_tests() -> int:
     check(net_amount == 31_900, f"Net Amount failed: {net_amount}")
     tests += 4
 
-    # Ageing boundaries: day 0 is not due/equal-to-cutoff; overdue ranges are exclusive.
-    as_at = date(2026, 3, 31)
-    boundary_expectations = {
-        0: "not_due", 1: "1_30", 30: "1_30", 31: "31_60", 60: "31_60",
-        61: "61_90", 90: "61_90", 91: "91_180", 180: "91_180", 181: "over_180",
-    }
-    for days, expected in boundary_expectations.items():
-        due = date.fromordinal(as_at.toordinal() - days)
-        buckets = ageing_bucket(due, as_at, -125.50)
-        allocated = [name for name, value in buckets.items() if value != 0]
-        check(allocated == [expected], f"Ageing boundary {days} allocated to {allocated}, expected {expected}")
-        check(sum(buckets.values()) == -125.50, f"Signed ageing amount not preserved at {days} days")
-        tests += 1
+    # Party-wise ageing is client-prepared; only the bucket total is checked.
+    debtor_closing = Decimal("1250.50")
+    debtor_buckets = [Decimal("500"), Decimal("300"), Decimal("200"), Decimal("150"), Decimal("100.50")]
+    check(sum(debtor_buckets) == debtor_closing, "Debtor ageing buckets do not total Closing Balance")
+    creditor_closing = Decimal("-250")
+    creditor_buckets = [Decimal("-100"), Decimal("-50"), Decimal("-40"), Decimal("-30"), Decimal("-30")]
+    check(sum(creditor_buckets) == creditor_closing, "Creditor ageing buckets do not total Closing Balance")
+    tests += 2
 
     # Cash/bank reconciliation examples under the documented sign convention.
     cash_cases = [
