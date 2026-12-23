@@ -42,6 +42,13 @@ class MappingSuggestionTests(unittest.TestCase):
                 self.assertIsNone(result.classification_code)
                 self.assertEqual(result.mapping_status, "Needs Review")
 
+    def test_tax_credit_suggestions_require_recoverability_review(self):
+        result = suggest_mapping("GST Input CGST")
+        self.assertEqual(result.classification_code, "other_assets")
+        self.assertEqual(result.mapping_status, "Needs Review")
+        self.assertTrue(result.review_required)
+        self.assertIn("recoverability", result.rationale)
+
     def test_source_group_is_only_a_medium_confidence_fallback(self):
         result = suggest_mapping("ABC Customer", source_group="Sundry Debtors")
         self.assertEqual(result.classification_code, "trade_receivables")
