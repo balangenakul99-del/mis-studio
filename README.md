@@ -35,7 +35,7 @@ If the Python launcher does not have 3.12 installed, install a supported Python 
 
 ## Client workbook import preview (M2.4)
 
-The Streamlit app includes a separate **Client Data Collection Workbook** workflow. Upload a generated v1.0 workbook and select **Validate and preview client workbook** to:
+The Streamlit app includes a separate **Client Data Collection Workbook** workflow. Upload a generated v1.1 workbook and select **Validate and preview client workbook** to:
 
 - verify schema metadata, included sheets and exact headings;
 - review the entity profile and explicit schedule availability;
@@ -59,7 +59,7 @@ This workflow is read-only. It does not modify the uploaded workbook, persist cl
 This is a development-stage management reporting tool, not an accounting system, statutory filing utility, audit tool, assurance opinion or substitute for professional review. Statutory and regulatory rule packs require current source verification and entity-specific applicability review.
 
 
-## Client Data Collection Workbook v1.0
+## Client Data Collection Workbook v1.1
 
 The repository now includes:
 - `PROJECT_CONTEXT.md` — durable product decisions and Codex instructions.
@@ -78,9 +78,9 @@ Generate a customised workbook with selected schedules (mandatory sheets and con
 python tools\generate_client_workbook.py --mode custom --include-sheets Salary_Register,Debtor_Ageing,Creditor_Ageing,GST
 ```
 
-The generator writes `MIS_Studio_Client_Data_Collection_v1.xlsx` by default. Custom mode writes `MIS_Studio_Client_Data_Collection_Custom_v1.xlsx`. Use `--output` to choose another path.
+The generator writes `MIS_Studio_Client_Data_Collection_v1.1.xlsx` by default. Custom mode writes `MIS_Studio_Client_Data_Collection_Custom_v1.1.xlsx`. Use `--output` to choose another path.
 
-The workbook contains the 24 client-facing sheets plus a hidden technical metadata sheet identifying schema/version and universal/custom mode. Formula outputs are Excel formulas; the MIS importer must independently recompute and validate them rather than trusting cached formula results.
+The workbook contains the 24 client-facing sheets plus a hidden technical metadata sheet identifying schema/version and universal/custom mode. Salary_Register v1.1 uses the detailed 58-column payroll layout, with independently recomputed Actual Gross, Gross Income, Gross Deduction and Net Amount. Formula outputs are Excel formulas; the MIS importer independently recomputes them rather than trusting cached formula results. Payroll bank and statutory identifiers are confidential personal data; protect the workbook and share only through approved secure channels.
 
 
 ### Client workbook QA
