@@ -18,7 +18,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.utils import get_column_letter
 
 SCHEMA_ID = "MIS_CLIENT_INPUT_V1"
-TEMPLATE_VERSION = "1.0"
+TEMPLATE_VERSION = "1.1"
 FORMULA_ROWS = 500
 
 # (sheet name, status, exact headers, column widths, note)
@@ -32,9 +32,9 @@ REGISTERS = [
      [18, 32, 24, 24, 18, 18, 18, 18, 18, 18],
      "Enter comparative-period ledger balances using the same account structure where possible."),
     ("Salary_Register", "Conditional",
-     ["Month", "Employee ID", "Employee Name", "Department", "Designation", "Branch", "Paid Days", "Basic", "HRA", "Other Allowances", "Bonus/Incentive", "Gross Pay (auto)", "Employee PF", "Employee ESI", "Professional Tax", "TDS", "Other Deductions", "Net Pay (auto)", "Employer PF", "Employer ESI", "Employer Cost (auto)"],
-     [16, 18, 26, 22, 22, 20, 14, 16, 16, 20, 20, 20, 18, 18, 18, 16, 20, 20, 18, 18, 22],
-     "One row per employee per month. Prefer Employee ID; avoid unnecessary personal identifiers."),
+     ["Month","Year","ID","Name","Department","Location","Designation","Bank Name","Bank A/c No.","IFSC Code","PF A/c No.","UAN No","ESI No.","Present Days","Week off","PH","PL","CL","SL","Actual Basic","Actual DA","Actual HRA","Actual CONV","Actual TA","Actual SP.ALL","Actual OTHER.ALL","Actual BONUS","Actual SITE.ALLOW.","Actual ARREARS","Actual FUEL ALLOW.","Actual Gross","Basic","DA","HRA","CONV","TA","SP.ALL","OTHER.ALL","BONUS","SITE.ALLOW.","ARREARS","FUEL ALLOW.","OT HRS","Overtime/Pib","Diff.Basic","Gross Income","PF","ESI","PT","IT","LWF","Other Deduction","Food","Loan","Advance","Deduction 1","Gross Deduction","Net Amount"],
+     [14,10,16,24,20,20,20,22,22,18,20,20,18,14,12,10,10,10,10,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18],
+     "One row per employee per month. Treat bank, PF, UAN and ESI identifiers as confidential personal data. Enter actual pay components in Actual columns and payable/processed components in the standard columns. Green totals are calculated."),
     ("Salary_Components", "Conditional",
      ["Component Name", "Type", "Fixed or Variable", "TB Ledger Name", "Remarks"],
      [28, 20, 22, 30, 40],
@@ -295,9 +295,10 @@ def _apply_formulas(wb):
             continue
         ws = wb[name]
         for r in range(6, FORMULA_ROWS + 6):
-            _formula(ws, "L", r, f'=IF(COUNTA(H{r}:K{r})=0,"",SUM(H{r}:K{r}))')
-            _formula(ws, "R", r, f'=IF(L{r}="","",L{r}-SUM(M{r}:Q{r}))')
-            _formula(ws, "U", r, f'=IF(L{r}="","",L{r}+SUM(S{r}:T{r}))')
+            _formula(ws, "AE", r, f'=IF(COUNTA(T{r}:AD{r})=0,"",SUM(T{r}:AD{r}))')
+            _formula(ws, "AT", r, f'=IF(COUNTA(AF{r}:AS{r})=0,"",SUM(AF{r}:AP{r},AR{r}:AS{r}))')
+            _formula(ws, "BE", r, f'=IF(COUNTA(AU{r}:BD{r})=0,"",SUM(AU{r}:BD{r}))')
+            _formula(ws, "BF", r, f'=IF(OR(AT{r}="",BE{r}=""),"",AT{r}-BE{r})')
 
     for name in ("Debtor_Ageing", "Creditor_Ageing"):
         if name not in wb.sheetnames:
@@ -367,7 +368,7 @@ def _apply_formulas(wb):
 
 def _make_instructions(wb):
     ws = wb.create_sheet("Instructions")
-    _title(ws, "MIS STUDIO | CLIENT DATA COLLECTION WORKBOOK", "Template v1.0 | Schema MIS_CLIENT_INPUT_V1 | Confidential client input", 2)
+    _title(ws, "MIS STUDIO | CLIENT DATA COLLECTION WORKBOOK", "Template v1.1 | Schema MIS_CLIENT_INPUT_V1 | Confidential client input", 2)
     ws.column_dimensions["A"].width = 28
     ws.column_dimensions["B"].width = 112
     rows = [
