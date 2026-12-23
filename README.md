@@ -47,12 +47,12 @@ This workflow is read-only. It does not modify the uploaded workbook, persist cl
 
 ## Roadmap
 
-1. Import and normalization (current)
+1. Import and normalization
 2. Validation and exception review
-3. Versioned account mapping and approval
-4. P&L and Balance Sheet generation
-5. KPI and comparative analysis
-6. Report review and exports (Excel, Word, PowerPoint and PDF)
+3. **Financial MIS engine (active development)** — canonical account taxonomy, governed mapping, draft financial statements, ratios and period comparisons
+4. Report review and exports (Excel, Word, PowerPoint and PDF)
+
+Phase 3 scope and delivery order: `docs/PHASE3_FINANCIAL_MIS_PLAN.md`. The current implementation slice establishes the taxonomy and local SQLite mapping schema; it does not yet classify accounts or generate financial statements.
 
 ## Important limitation
 
