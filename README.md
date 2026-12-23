@@ -63,7 +63,7 @@ This is a development-stage management reporting tool, not an accounting system,
 
 The repository now includes:
 - `PROJECT_CONTEXT.md` — durable product decisions and Codex instructions.
-- `docs/CLIENT_DATA_COLLECTION_WORKBOOK_SPEC.md` — locked 24-sheet workbook contract.
+- `docs/CLIENT_DATA_COLLECTION_WORKBOOK_SPEC.md` — locked 24-sheet core workbook contract.
 - `tools/generate_client_workbook.py` — universal and customised workbook generator.
 
 Generate the universal 37-sheet workbook from the project root:
