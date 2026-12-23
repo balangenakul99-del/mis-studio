@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-"""Generate MIS Studio Client Data Collection Workbook v1.0.
+"""Generate MIS Studio Client Data Collection Workbook v1.2.
 
 Examples:
   python tools/generate_client_workbook.py
@@ -18,7 +18,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.utils import get_column_letter
 
 SCHEMA_ID = "MIS_CLIENT_INPUT_V1"
-TEMPLATE_VERSION = "1.1"
+TEMPLATE_VERSION = "1.2"
 FORMULA_ROWS = 500
 
 # (sheet name, status, exact headers, column widths, note)
@@ -40,13 +40,13 @@ REGISTERS = [
      [28, 20, 22, 30, 40],
      "List salary components and how they map to payroll/TB ledger heads."),
     ("Debtor_Ageing", "Conditional",
-     ["Customer Name", "GSTIN", "Invoice No", "Invoice Date", "Due Date", "Invoice Amount", "Outstanding Amount", "Days Overdue (auto)", "Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)", "Disputed", "MSME"],
-     [28, 20, 20, 16, 16, 20, 22, 18, 18, 18, 18, 18, 18, 20, 16, 16],
-     "One row per open invoice. Ageing uses Entity_Profile Period end date and allocates signed outstanding to one bucket only."),
+     ["Name of the Party", "Closing Balance", "0-45", "46-90", "91-180", "181-365", "Remaining (Oldest)"],
+     [34, 22, 20, 20, 20, 20, 24],
+     "Enter one row per customer. Provide the closing balance and client-prepared ageing split. The five ageing buckets must total the closing balance; no invoice-level or date-based recalculation is performed."),
     ("Creditor_Ageing", "Conditional",
-     ["Supplier Name", "GSTIN", "Invoice No", "Invoice Date", "Due Date", "Invoice Amount", "Outstanding Amount", "Days Overdue (auto)", "Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)", "Disputed", "MSME"],
-     [28, 20, 20, 16, 16, 20, 22, 18, 18, 18, 18, 18, 18, 20, 16, 16],
-     "One row per open invoice. Ageing uses Entity_Profile Period end date and allocates signed outstanding to one bucket only."),
+     ["Name of the Party", "Closing Balance", "0-45", "46-90", "91-180", "181-365", "Remaining (Oldest)"],
+     [34, 22, 20, 20, 20, 20, 24],
+     "Enter one row per supplier. Provide the closing balance and client-prepared ageing split. The five ageing buckets must total the closing balance; no invoice-level or date-based recalculation is performed."),
     ("Inventory", "Conditional",
      ["Item Code", "Item Name", "Category", "Location", "Unit", "Quantity", "Unit Cost", "Stock Value (auto)", "Net Realisable Value (total)", "Last Movement Date", "Age in Days (auto)"],
      [18, 30, 22, 22, 14, 16, 18, 22, 28, 20, 18],
@@ -233,8 +233,8 @@ def _make_availability(wb):
         ("TB_Comparative", "Comparative Trial Balance", "Not available", ""),
         ("Salary_Register", "Monthly employee-wise payroll register", "Not applicable", ""),
         ("Salary_Components", "Salary component definitions", "Not applicable", ""),
-        ("Debtor_Ageing", "Invoice-wise debtor ageing", "Not applicable", ""),
-        ("Creditor_Ageing", "Invoice-wise creditor ageing", "Not applicable", ""),
+        ("Debtor_Ageing", "Party-wise closing balance with client-prepared ageing buckets", "Not applicable", ""),
+        ("Creditor_Ageing", "Party-wise closing balance with client-prepared ageing buckets", "Not applicable", ""),
         ("Inventory", "Item-wise inventory and valuation", "Not applicable", ""),
         ("Fixed_Assets", "Fixed asset register", "Not applicable", ""),
         ("Borrowings", "Loan-wise schedule", "Not applicable", ""),
@@ -299,20 +299,6 @@ def _apply_formulas(wb):
             _formula(ws, "AT", r, f'=IF(COUNTA(AF{r}:AS{r})=0,"",SUM(AF{r}:AP{r},AR{r}:AS{r}))')
             _formula(ws, "BE", r, f'=IF(COUNTA(AU{r}:BD{r})=0,"",SUM(AU{r}:BD{r}))')
             _formula(ws, "BF", r, f'=IF(OR(AT{r}="",BE{r}=""),"",AT{r}-BE{r})')
-
-    for name in ("Debtor_Ageing", "Creditor_Ageing"):
-        if name not in wb.sheetnames:
-            continue
-        ws = wb[name]
-        for r in range(6, FORMULA_ROWS + 6):
-            _formula(ws, "H", r, f'=IF(OR(E{r}="",Entity_Profile!$B$14=""),"",MAX(0,Entity_Profile!$B$14-E{r}))')
-            # One and only one signed outstanding amount bucket.
-            _formula(ws, "I", r, f'=IF(OR(G{r}="",E{r}="",Entity_Profile!$B$14=""),"",IF(E{r}>=Entity_Profile!$B$14,G{r},0))')
-            _formula(ws, "J", r, f'=IF(OR(G{r}="",E{r}="",Entity_Profile!$B$14=""),"",IF(AND(E{r}<Entity_Profile!$B$14,H{r}<=30),G{r},0))')
-            _formula(ws, "K", r, f'=IF(OR(G{r}="",E{r}="",Entity_Profile!$B$14=""),"",IF(AND(H{r}>=31,H{r}<=60),G{r},0))')
-            _formula(ws, "L", r, f'=IF(OR(G{r}="",E{r}="",Entity_Profile!$B$14=""),"",IF(AND(H{r}>=61,H{r}<=90),G{r},0))')
-            _formula(ws, "M", r, f'=IF(OR(G{r}="",E{r}="",Entity_Profile!$B$14=""),"",IF(AND(H{r}>=91,H{r}<=180),G{r},0))')
-            _formula(ws, "N", r, f'=IF(OR(G{r}="",E{r}="",Entity_Profile!$B$14=""),"",IF(H{r}>180,G{r},0))')
 
     if "Inventory" in wb.sheetnames:
         ws = wb["Inventory"]
@@ -381,7 +367,7 @@ def _make_instructions(wb):
         ("Reporting date", "Period end date in Entity_Profile is the ageing cut-off and reporting as-at date."),
         ("Formula cells", "Green cells are calculated. Do not overwrite formulas. Yellow cells are client inputs."),
         ("Trial Balance", "Preserve ledger codes, names and debit/credit values. Never insert a balancing figure to force agreement."),
-        ("Ageing", "Enter one row per open invoice. Due date and period end date are required for ageing allocation."),
+        ("Ageing", "Enter party-wise closing balance and the five client-prepared ageing buckets. The buckets must total the closing balance; no invoice-level or date-based recalculation is performed."),
         ("Blank vs zero", "A blank means not supplied or not applicable; zero is an actual zero. Do not use zero to represent missing data."),
         ("Reconciliation", "Differences are visible for review and are never automatically adjusted. Cash_Bank: adjusted statement = statement balance - cheques issued not presented + deposits not credited + Other Items; enter Other Items positive when it increases the adjusted statement and negative when it decreases it."),
         ("Privacy", "Use secure approved channels. Do not send passwords or unnecessary personal identifiers. Do not upload real client data to public repositories."),
