@@ -394,16 +394,12 @@ def _make_instructions(wb):
     ws["C4"] = 10
     ws["A4"].font = Font(bold=True, color=NAVY)
     ws["C4"].fill = PatternFill("solid", fgColor=INPUT_YELLOW)
-    ws["A8"], ws["B8"], ws["C8"] = "Sheet Name", "Schedule", "Applicable? (Yes/No)"
-    for cell in ws[8][:3]:
-        cell.font = Font(bold=True, color=WHITE)
-        cell.fill = PatternFill("solid", fgColor=BLUE)
-    for r, (name, (_inputs, _checks, note)) in enumerate(STATUTORY_SHEETS.items(), 9):
+    for r, (name, (_inputs, _checks, note)) in enumerate(STATUTORY_SHEETS.items(), 8):
         ws.cell(r, 1, name)
         ws.cell(r, 2, note)
         ws.cell(r, 3, "No")
         ws.cell(r, 3).fill = PatternFill("solid", fgColor=INPUT_YELLOW)
-    _list_validation(ws, "C9:C21", ["Yes", "No"])
+    _list_validation(ws, "C8:C20", ["Yes", "No"])
     rows = [
         ("Purpose", "Collect standardised financial and operational data for management reporting."),
         ("Start here", "Complete Entity_Profile and Data_Availability first. Then fill applicable schedules."),
