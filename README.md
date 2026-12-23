@@ -33,6 +33,18 @@ If the Python launcher does not have 3.12 installed, install a supported Python 
 - A Streamlit Community Cloud deployment processes uploaded files in a hosted environment. Do not use it for confidential client data until hosting, access, retention and security requirements have been assessed. Local execution is preferable for sensitive working papers.
 - The current MVP does not provide user authentication, encryption-at-rest, multi-user isolation, persistent storage or a formal retention/deletion workflow.
 
+## Client workbook import preview (M2.4)
+
+The Streamlit app includes a separate **Client Data Collection Workbook** workflow. Upload a generated v1.0 workbook and select **Validate and preview client workbook** to:
+
+- verify schema metadata, included sheets and exact headings;
+- review the entity profile and explicit schedule availability;
+- inspect extracted row counts and source-row provenance;
+- review blocking errors and warnings;
+- inspect raw schedule rows and independently recomputed formula outputs.
+
+This workflow is read-only. It does not modify the uploaded workbook, persist client records, approve mappings, reconcile balances or generate final MIS reports. Client information remains in the running app session only; close the local app/session when finished. Do not use a public deployment for confidential client data.
+
 ## Roadmap
 
 1. Import and normalization (current)
