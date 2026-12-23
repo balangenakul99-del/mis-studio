@@ -93,6 +93,8 @@ DATE_FIELDS = {
     "GST_2B_Amount_Mismatch": {"Invoice Date"},
     "GST_RCM_Invoice": {"Invoice Date"},
     "GST_RCM_Pending": {"Invoice Date"},
+    "PF_Contribution": {"Wage Month", "Date of Payment"},
+    "ESIC_Contribution": {"Wage Month", "Date of Payment"},
 }
 
 FORMULA_FIELDS = {
@@ -211,6 +213,20 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
     except ValueError:
         period_end = None
 
+    tolerance = parse_decimal(matching_tolerance)
+    if tolerance is None or tolerance < 0:
+        tolerance = Decimal("10")
+    portal_credit_closings: dict[tuple[str, str, str], Decimal] = {}
+    for record in schedules.get("GST_Credit_Ledger", []):
+        values = record["values"]
+        if str(values.get("Source (Portal/Books)", "")).strip() != "Portal":
+            continue
+        month_key = str(values.get("Month", "")).strip()
+        tax_key = str(values.get("Tax Head (IGST/CGST/SGST)", "")).strip()
+        opening, addition, utilisation = (_number(values, key) for key in ("Opening", "Addition", "Utilisation"))
+        if month_key and tax_key and any(v is not None for v in (opening, addition, utilisation)):
+            portal_credit_closings[(month_key, tax_key, "Portal")] = (opening or Decimal(0)) + (addition or Decimal(0)) - (utilisation or Decimal(0))
+
     for sheet, records in schedules.items():
         numeric_fields = NUMERIC_FIELDS.get(sheet, set())
         date_fields = DATE_FIELDS.get(sheet, set())
@@ -258,19 +274,47 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
             if sheet == "GST_1_vs_3B" and not invalid_fields:
                 g1 = _sum_fields(values, ("GSTR-1 IGST", "GSTR-1 CGST", "GSTR-1 SGST"))
                 g3 = _sum_fields(values, ("GSTR-3B IGST", "GSTR-3B CGST", "GSTR-3B SGST"))
-                if g1 is not None and g3 is not None and abs(g1 - g3) > parse_decimal(matching_tolerance):
+                if g1 is not None and g3 is not None and abs(g1 - g3) > tolerance:
                     findings.append({"severity": "Warning", "code": "GST_RETURN_DIFFERENCE_REVIEW", "message": "GSTR-1 and GSTR-3B totals differ; review the difference against the workbook tolerance.", "sheet": sheet, "row": record["source_row"]})
             if sheet == "GST_2B_Amount_Mismatch" and not invalid_fields:
                 books = _sum_fields(values, ("Books CGST", "Books SGST", "Books IGST"))
                 portal = _sum_fields(values, ("Portal CGST", "Portal SGST", "Portal IGST"))
-                if books is not None and portal is not None and abs(books - portal) > parse_decimal(matching_tolerance):
+                if books is not None and portal is not None and abs(books - portal) > tolerance:
                     findings.append({"severity": "Warning", "code": "GST_2B_TAX_DIFFERENCE_REVIEW", "message": "Books and portal tax amounts differ; review the invoice against the workbook tolerance.", "sheet": sheet, "row": record["source_row"]})
             if sheet in {"PF_Contribution", "ESIC_Contribution"} and not invalid_fields:
                 fields = ("Employee Contribution", "Employer Contribution", "Admin Charges") if sheet == "PF_Contribution" else ("Employee Contribution", "Employer Contribution")
                 expected = _sum_fields(values, fields)
                 challan = _number(values, "Challan Amount")
-                if expected is not None and challan is not None and abs(expected - challan) > parse_decimal(matching_tolerance):
+                if expected is not None and challan is not None and abs(expected - challan) > tolerance:
                     findings.append({"severity": "Warning", "code": "STATUTORY_CHALLAN_DIFFERENCE_REVIEW", "message": "Challan amount differs from contribution components; review the difference.", "sheet": sheet, "row": record["source_row"]})
+            if sheet == "GST_Credit_Ledger" and not invalid_fields:
+                opening, addition, utilisation = (_number(values, key) for key in ("Opening", "Addition", "Utilisation"))
+                if any(value is not None for value in (opening, addition, utilisation)):
+                    closing = (opening or Decimal(0)) + (addition or Decimal(0)) - (utilisation or Decimal(0))
+                    row_calculated = {"Closing = Opening + Addition - Utilisation": closing}
+                    if str(values.get("Source (Portal/Books)", "")).strip() == "Books":
+                        key = (str(values.get("Month", "")).strip(), str(values.get("Tax Head (IGST/CGST/SGST)", "")).strip(), "Portal")
+                        portal_closing = portal_credit_closings.get(key)
+                        if portal_closing is not None:
+                            row_calculated["Books less Portal closing (on Books rows)"] = closing - portal_closing
+            if sheet in {"PF_Contribution", "ESIC_Contribution"} and not invalid_fields:
+                wage_month = parse_date(values.get("Wage Month"))
+                payment_date = parse_date(values.get("Date of Payment"))
+                if wage_month is not None:
+                    due_date = date(wage_month.year + (1 if wage_month.month == 12 else 0), 1 if wage_month.month == 12 else wage_month.month + 1, 15)
+                    row_calculated = {"Due Date: 15th of following month": due_date, "Payment check: on time/late/not paid": "Not paid" if payment_date is None else "On time" if payment_date <= due_date else "Late"}
+            if sheet == "GST_1_vs_3B" and not invalid_fields:
+                g1 = _sum_fields(values, ("GSTR-1 IGST", "GSTR-1 CGST", "GSTR-1 SGST"))
+                g3 = _sum_fields(values, ("GSTR-3B IGST", "GSTR-3B CGST", "GSTR-3B SGST"))
+                if g1 is not None and g3 is not None:
+                    diff = g1 - g3
+                    row_calculated = {"Difference: total GSTR-1 less total GSTR-3B": diff, "Check: Review if above tolerance": "Review" if abs(diff) > tolerance else "OK"}
+            if sheet == "GST_2B_Amount_Mismatch" and not invalid_fields:
+                books = _sum_fields(values, ("Books CGST", "Books SGST", "Books IGST"))
+                portal = _sum_fields(values, ("Portal CGST", "Portal SGST", "Portal IGST"))
+                if books is not None and portal is not None:
+                    diff = books - portal
+                    row_calculated = {"GST difference: books tax less portal tax": diff, "Check: Review if above tolerance": "Review" if abs(diff) > tolerance else "OK"}
             # Party-wise ageing is client-prepared. Check only that the five buckets add to Closing Balance.
             if sheet in {"Debtor_Ageing", "Creditor_Ageing"} and not invalid_fields:
                 bucket_names = ("0-45", "46-90", "91-180", "181-365", "Remaining (Oldest)")
