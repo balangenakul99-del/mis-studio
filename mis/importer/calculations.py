@@ -259,6 +259,7 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                     findings.append({"severity": "Error", "code": "FORMULA_FIELD_OVERWRITTEN", "message": "A calculated field was overwritten; the supplied value was not used.", "sheet": sheet, "row": record["source_row"]})
                     invalid_fields.add(field)
 
+            row_calculated = {} if invalid_fields else _formula_values(sheet, values, period_end)
             if sheet in {"GST_Books_Not_2B", "GST_2B_Not_Books", "GST_RCM_Invoice"}:
                 gstin = values.get("GSTIN")
                 if gstin is not None and str(gstin).strip() and len(str(gstin).strip()) != 15:
@@ -289,7 +290,6 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                     row_calculated["Challan difference"] = expected - challan
                 if expected is not None and challan is not None and abs(expected - challan) > tolerance:
                     findings.append({"severity": "Warning", "code": "STATUTORY_CHALLAN_DIFFERENCE_REVIEW", "message": "Challan amount differs from contribution components; review the difference.", "sheet": sheet, "row": record["source_row"]})
-            row_calculated = {} if invalid_fields else _formula_values(sheet, values, period_end)
             if sheet in {"GST_Books_Not_2B", "GST_2B_Not_Books", "GST_RCM_Invoice"} and not invalid_fields:
                 gstin = str(values.get("GSTIN") or "").strip()
                 if gstin:
