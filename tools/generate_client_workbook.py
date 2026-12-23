@@ -361,8 +361,8 @@ def _apply_formulas(wb):
 
     if "TDS_TCS_Income_Tax" in wb.sheetnames:
         ws = wb["TDS_TCS_Income_Tax"]
-    for r in range(6, FORMULA_ROWS + 6):
-        _formula(ws, "F", r, f'=IF(COUNTA(D{r}:E{r})=0,"",D{r}-E{r})')
+        for r in range(6, FORMULA_ROWS + 6):
+            _formula(ws, "F", r, f'=IF(COUNTA(D{r}:E{r})=0,"",D{r}-E{r})')
 
 
 def _make_instructions(wb):
