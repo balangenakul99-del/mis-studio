@@ -17,6 +17,8 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
+from mis.importer.statutory_schedules import STATUTORY_SHEETS, statutory_headers
+
 
 FORMULA_CELLS = {
     "Salary_Register": ["AE6", "AT6", "BE6", "BF6"],
@@ -107,7 +109,7 @@ def run_workbook_checks(path: Path) -> int:
     workbook = load_workbook(path, data_only=False, read_only=False)
     check("_MIS_METADATA" in workbook.sheetnames, "Missing _MIS_METADATA sheet")
     check(workbook["_MIS_METADATA"]["B1"].value == "MIS_CLIENT_INPUT_V1", "Unexpected schema ID")
-    check(workbook["_MIS_METADATA"]["B2"].value == "1.2", "Unexpected template version")
+    check(workbook["_MIS_METADATA"]["B2"].value == "1.3", "Unexpected template version")
     salary_headers = [
         "Month", "Year", "ID", "Name", "Department", "Location", "Designation", "Bank Name",
         "Bank A/c No.", "IFSC Code", "PF A/c No.", "UAN No", "ESI No.", "Present Days",
@@ -124,6 +126,36 @@ def run_workbook_checks(path: Path) -> int:
         actual = [workbook[sheet_name].cell(4, col).value for col in range(1, 8)]
         check(actual == ageing_headers, f"{sheet_name} headings do not match the party-wise ageing schema")
         check(workbook[sheet_name]["C6"].value is None, f"{sheet_name} must not contain ageing formulas")
+
+    statutory_formula_cells = {
+        "GST_Books_Not_2B": ["I7"],
+        "GST_2B_Not_Books": ["I7"],
+        "GST_1_vs_3B": ["H7", "I7"],
+        "GST_Credit_Ledger": ["G7", "H7"],
+        "GST_2B_Amount_Mismatch": ["M7", "N7"],
+        "GST_RCM_Invoice": ["F7"],
+        "GST_GSTIN_Master": ["D7"],
+        "PF_Contribution": ["G7", "H7", "I7"],
+        "ESIC_Contribution": ["F7", "G7", "H7"],
+    }
+    for sheet_name, (input_headers, check_headers, _note) in STATUTORY_SHEETS.items():
+        check(sheet_name in workbook.sheetnames, f"Missing statutory schedule: {sheet_name}")
+        ws = workbook[sheet_name]
+        expected = list(statutory_headers(sheet_name))
+        actual = [ws.cell(6, col).value for col in range(1, len(expected) + 1)]
+        check(actual == expected, f"{sheet_name} headings do not match the statutory schedule contract")
+        check(ws["A4"].value == "EXAMPLE — IGNORE THIS ROW", f"{sheet_name} example row marker is missing")
+        check(ws.max_row >= 306, f"{sheet_name} does not provide rows 7–306")
+        for col in range(1, len(input_headers) + 1):
+            check(ws.cell(7, col).fill.fgColor.rgb[-6:] == "FFF2CC", f"{sheet_name} input column is not yellow")
+        for col in range(len(input_headers) + 1, len(input_headers) + len(check_headers) + 1):
+            check(ws.cell(7, col).fill.fgColor.rgb[-6:] == "E7E6E6", f"{sheet_name} check column is not grey")
+    for sheet_name, cells in statutory_formula_cells.items():
+        for cell_ref in cells:
+            value = workbook[sheet_name][cell_ref].value
+            check(isinstance(value, str) and value.startswith("="), f"Expected statutory formula in {sheet_name}!{cell_ref}; got {value!r}")
+            checked += 1
+
     actual_headers = [workbook["Salary_Register"].cell(4, col).value for col in range(1, 59)]
     check(actual_headers == salary_headers, "Salary_Register headings do not match the v1.1 58-column payroll schema")
     checked = 0
