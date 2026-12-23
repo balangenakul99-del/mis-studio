@@ -25,7 +25,7 @@ st.caption("Read-only validation and preview of MIS_CLIENT_INPUT_V1 workbooks. T
 @st.cache_data
 def get_base_client_workbook():
     with tempfile.TemporaryDirectory() as temp_dir:
-        output_path = Path(temp_dir) / "MIS_Studio_Client_Data_Collection_v1.xlsx"
+        output_path = Path(temp_dir) / "MIS_Studio_Client_Data_Collection_v1.1.xlsx"
         generate_client_workbook(output_path, mode="universal")
         return output_path.read_bytes()
 
@@ -34,7 +34,7 @@ st.markdown("Download the blank standard workbook, complete the applicable sched
 st.download_button(
     "Download base Excel workbook",
     data=get_base_client_workbook(),
-    file_name="MIS_Studio_Client_Data_Collection_v1.xlsx",
+    file_name="MIS_Studio_Client_Data_Collection_v1.1.xlsx",
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     key="download_base_client_workbook",
 )
