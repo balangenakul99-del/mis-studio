@@ -92,7 +92,7 @@ A detailed design is in `docs/MAPPING_ENGINE_DESIGN.md`. Core principles:
 
 ## 8. Client Data Collection Workbook — v1.3 contract
 
-The client input workbook is a standardised data contract for the MIS import engine. It contains 37 client-facing sheets (24 core schedules plus 13 statutory schedules), plus hidden technical metadata. The core sheet/column/formula/layout specification is in `docs/CLIENT_DATA_COLLECTION_WORKBOOK_SPEC.md`; the statutory schedule design and user guide are in `docs/STATUTORY_SCHEDULES_V1.3_DESIGN.md` and `docs/STATUTORY_SCHEDULES_V1.3_USER_GUIDE.md`.
+The client input workbook is a standardised data contract for the MIS import engine. It contains 37 client-facing sheets (24 original workbook sheets plus 13 statutory schedules), plus hidden technical metadata. The core sheet/column/formula/layout specification is in `docs/CLIENT_DATA_COLLECTION_WORKBOOK_SPEC.md`; the statutory schedule design and user guide are in `docs/STATUTORY_SCHEDULES_V1.3_DESIGN.md` and `docs/STATUTORY_SCHEDULES_V1.3_USER_GUIDE.md`.
 
 ### Delivery modes
 1. Universal workbook: all 24 sheets included.
