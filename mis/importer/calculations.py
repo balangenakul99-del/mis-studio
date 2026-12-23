@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-FORMULA_VERSION = "1.0"
+FORMULA_VERSION = "1.1"
 
 
 def parse_decimal(value: Any) -> Decimal | None:
