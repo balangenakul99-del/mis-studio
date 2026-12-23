@@ -35,7 +35,7 @@ If the Python launcher does not have 3.12 installed, install a supported Python 
 
 ## Client workbook import preview (M2.4)
 
-The Streamlit app includes a separate **Client Data Collection Workbook** workflow. Upload a generated v1.2 workbook and select **Validate and preview client workbook** to:
+The Streamlit app includes a separate **Client Data Collection Workbook** workflow. Upload a generated v1.3 workbook and select **Validate and preview client workbook** to:
 
 - verify schema metadata, included sheets and exact headings;
 - review the entity profile and explicit schedule availability;
@@ -78,7 +78,7 @@ Generate a customised workbook with selected schedules (mandatory sheets and con
 python tools\generate_client_workbook.py --mode custom --include-sheets Salary_Register,Debtor_Ageing,Creditor_Ageing,GST
 ```
 
-The generator writes `MIS_Studio_Client_Data_Collection_v1.2.xlsx` by default. Custom mode writes `MIS_Studio_Client_Data_Collection_Custom_v1.2.xlsx`. Use `--output` to choose another path.
+The generator writes `MIS_Studio_Client_Data_Collection_v1.3.xlsx` by default. Custom mode writes `MIS_Studio_Client_Data_Collection_Custom_v1.3.xlsx`. Use `--output` to choose another path.
 
 The workbook contains the 24 client-facing sheets plus a hidden technical metadata sheet identifying schema/version and universal/custom mode. Salary_Register v1.1 uses the detailed 58-column payroll layout, with independently recomputed Actual Gross, Gross Income, Gross Deduction and Net Amount. Debtor_Ageing and Creditor_Ageing use a seven-column party-wise layout; the five client-entered ageing buckets are checked against Closing Balance, with no invoice-level or date-based recalculation. Formula outputs are Excel formulas; the MIS importer independently recomputes them rather than trusting cached formula results. Payroll bank and statutory identifiers are confidential personal data; protect the workbook and share only through approved secure channels.
 
