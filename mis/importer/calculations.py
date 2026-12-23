@@ -230,7 +230,7 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
             opening, addition, utilisation = (_number(values, key) for key in ("Opening", "Addition", "Utilisation"))
         except ValueError:
             continue
-        if month_key and tax_key and any(v is not None for v in (opening, addition, utilisation)):
+        if month_key and tax_key:
             portal_credit_closings[(month_key, tax_key, "Portal")] = (opening or Decimal(0)) + (addition or Decimal(0)) - (utilisation or Decimal(0))
 
     for sheet, records in schedules.items():
