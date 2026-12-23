@@ -20,8 +20,7 @@ from openpyxl import load_workbook
 
 FORMULA_CELLS = {
     "Salary_Register": ["AE6", "AT6", "BE6", "BF6"],
-    "Debtor_Ageing": ["H6", "I6", "J6", "K6", "L6", "M6", "N6"],
-    "Creditor_Ageing": ["H6", "I6", "J6", "K6", "L6", "M6", "N6"],
+
     "Inventory": ["H6", "K6"],
     "Fixed_Assets": ["I6", "M6", "N6"],
     "Borrowings": ["H6"],
@@ -133,7 +132,7 @@ def run_workbook_checks(path: Path) -> int:
     workbook = load_workbook(path, data_only=False, read_only=False)
     check("_MIS_METADATA" in workbook.sheetnames, "Missing _MIS_METADATA sheet")
     check(workbook["_MIS_METADATA"]["B1"].value == "MIS_CLIENT_INPUT_V1", "Unexpected schema ID")
-    check(workbook["_MIS_METADATA"]["B2"].value == "1.1", "Unexpected template version")
+    check(workbook["_MIS_METADATA"]["B2"].value == "1.2", "Unexpected template version")
     salary_headers = [
         "Month", "Year", "ID", "Name", "Department", "Location", "Designation", "Bank Name",
         "Bank A/c No.", "IFSC Code", "PF A/c No.", "UAN No", "ESI No.", "Present Days",
@@ -145,6 +144,11 @@ def run_workbook_checks(path: Path) -> int:
         "PF", "ESI", "PT", "IT", "LWF", "Other Deduction", "Food", "Loan", "Advance",
         "Deduction 1", "Gross Deduction", "Net Amount",
     ]
+    ageing_headers = ["Name of the Party", "Closing Balance", "0-45", "46-90", "91-180", "181-365", "Remaining (Oldest)"]
+    for sheet_name in ("Debtor_Ageing", "Creditor_Ageing"):
+        actual = [workbook[sheet_name].cell(4, col).value for col in range(1, 8)]
+        check(actual == ageing_headers, f"{sheet_name} headings do not match the party-wise ageing schema")
+        check(workbook[sheet_name]["C6"].value is None, f"{sheet_name} must not contain ageing formulas")
     actual_headers = [workbook["Salary_Register"].cell(4, col).value for col in range(1, 59)]
     check(actual_headers == salary_headers, "Salary_Register headings do not match the v1.1 58-column payroll schema")
     checked = 0
