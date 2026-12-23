@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from typing import Mapping
 
 from .taxonomy import CLASSIFICATION_BY_CODE
 
@@ -113,7 +112,10 @@ def suggest_mapping(
     source_group: str | None = None,
     closing_balance: Decimal | int | float | str | None = None,
 ) -> MappingSuggestion:
-    """Suggest an economic nature; never approves a mapping or infers framework applicability."""
+    """Suggest an economic nature; negative balances represent credit balances.
+
+    Suggestions are never approved and do not infer framework applicability.
+    """
     normalized = normalize_account_name(account_name)
     if not normalized:
         return MappingSuggestion(None, 0.0, "Low", "input.missing_name",
