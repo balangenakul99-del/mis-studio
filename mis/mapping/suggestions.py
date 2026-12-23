@@ -110,7 +110,6 @@ def _band(score: float) -> str:
 def suggest_mapping(
     account_name: str,
     *,
-    account_code: str | None = None,
     source_group: str | None = None,
     closing_balance: Decimal | int | float | str | None = None,
 ) -> MappingSuggestion:
@@ -160,8 +159,10 @@ def suggest_mapping(
 
     classification = CLASSIFICATION_BY_CODE[code]
     rationale = f"Matched {rule_id.replace('.', ' ')}; proposed {classification.label}."
-    review = classification.mandatory_review
+    review = classification.mandatory_review or rule_id.endswith("_review")
     status = "Needs Review" if review else "Suggested"
+    if rule_id.endswith("_review"):
+        rationale += " Tax recoverability and set-off evidence must be reviewed before approval."
 
     if closing_balance is not None:
         try:
