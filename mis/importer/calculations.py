@@ -287,11 +287,12 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                 challan = _number(values, "Challan Amount")
                 if expected is not None and challan is not None and abs(expected - challan) > tolerance:
                     findings.append({"severity": "Warning", "code": "STATUTORY_CHALLAN_DIFFERENCE_REVIEW", "message": "Challan amount differs from contribution components; review the difference.", "sheet": sheet, "row": record["source_row"]})
+            row_calculated = {} if invalid_fields else _formula_values(sheet, values, period_end)
             if sheet == "GST_Credit_Ledger" and not invalid_fields:
                 opening, addition, utilisation = (_number(values, key) for key in ("Opening", "Addition", "Utilisation"))
                 if any(value is not None for value in (opening, addition, utilisation)):
                     closing = (opening or Decimal(0)) + (addition or Decimal(0)) - (utilisation or Decimal(0))
-                    row_calculated = {"Closing = Opening + Addition - Utilisation": closing}
+                    row_calculated["Closing = Opening + Addition - Utilisation"] = closing
                     if str(values.get("Source (Portal/Books)", "")).strip() == "Books":
                         key = (str(values.get("Month", "")).strip(), str(values.get("Tax Head (IGST/CGST/SGST)", "")).strip(), "Portal")
                         portal_closing = portal_credit_closings.get(key)
@@ -302,19 +303,19 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                 payment_date = parse_date(values.get("Date of Payment"))
                 if wage_month is not None:
                     due_date = date(wage_month.year + (1 if wage_month.month == 12 else 0), 1 if wage_month.month == 12 else wage_month.month + 1, 15)
-                    row_calculated = {"Due Date: 15th of following month": due_date, "Payment check: on time/late/not paid": "Not paid" if payment_date is None else "On time" if payment_date <= due_date else "Late"}
+                    row_calculated.update({"Due Date: 15th of following month": due_date, "Payment check: on time/late/not paid": "Not paid" if payment_date is None else "On time" if payment_date <= due_date else "Late"})
             if sheet == "GST_1_vs_3B" and not invalid_fields:
                 g1 = _sum_fields(values, ("GSTR-1 IGST", "GSTR-1 CGST", "GSTR-1 SGST"))
                 g3 = _sum_fields(values, ("GSTR-3B IGST", "GSTR-3B CGST", "GSTR-3B SGST"))
                 if g1 is not None and g3 is not None:
                     diff = g1 - g3
-                    row_calculated = {"Difference: total GSTR-1 less total GSTR-3B": diff, "Check: Review if above tolerance": "Review" if abs(diff) > tolerance else "OK"}
+                    row_calculated.update({"Difference: total GSTR-1 less total GSTR-3B": diff, "Check: Review if above tolerance": "Review" if abs(diff) > tolerance else "OK"})
             if sheet == "GST_2B_Amount_Mismatch" and not invalid_fields:
                 books = _sum_fields(values, ("Books CGST", "Books SGST", "Books IGST"))
                 portal = _sum_fields(values, ("Portal CGST", "Portal SGST", "Portal IGST"))
                 if books is not None and portal is not None:
                     diff = books - portal
-                    row_calculated = {"GST difference: books tax less portal tax": diff, "Check: Review if above tolerance": "Review" if abs(diff) > tolerance else "OK"}
+                    row_calculated.update({"GST difference: books tax less portal tax": diff, "Check: Review if above tolerance": "Review" if abs(diff) > tolerance else "OK"})
             # Party-wise ageing is client-prepared. Check only that the five buckets add to Closing Balance.
             if sheet in {"Debtor_Ageing", "Creditor_Ageing"} and not invalid_fields:
                 bucket_names = ("0-45", "46-90", "91-180", "181-365", "Remaining (Oldest)")
@@ -327,7 +328,6 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                         findings.append({"severity": "Error", "code": "AGEING_TOTAL_MISMATCH", "message": "The five ageing buckets do not add up to Closing Balance.", "sheet": sheet, "row": record["source_row"]})
 
             # Do not calculate a row from malformed inputs. Raw values remain available for correction.
-            row_calculated = {} if invalid_fields else _formula_values(sheet, values, period_end)
             output_rows.append({
                 "source_sheet": sheet,
                 "source_row": record["source_row"],
