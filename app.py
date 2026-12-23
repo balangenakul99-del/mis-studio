@@ -7,12 +7,133 @@ import re
 import pandas as pd
 import streamlit as st
 
+from mis.importer.client_workbook import import_client_workbook
+
 
 st.set_page_config(page_title="MIS Studio", page_icon="📊", layout="wide")
 
 st.title("MIS Studio")
 st.caption("Professional management reporting · Trial Balance import and review")
 st.info("MVP · Import and validation only. No figures are automatically corrected and no statutory conclusions are generated.")
+
+st.header("Client Data Collection Workbook")
+st.caption("Read-only validation and preview of MIS_CLIENT_INPUT_V1 workbooks. The uploaded workbook is not modified and no client data is saved.")
+client_upload = st.file_uploader(
+    "Upload client data collection workbook",
+    type=["xlsx", "xlsm"],
+    key="client_workbook_upload",
+)
+if client_upload is not None:
+    if client_upload.size > 25 * 1024 * 1024:
+        st.error("File exceeds the 25 MB upload limit.")
+    elif st.button("Validate and preview client workbook", type="primary", key="validate_client_workbook"):
+        st.session_state["mis_client_import_result"] = import_client_workbook(
+            client_upload.getvalue(), client_upload.name
+        )
+
+client_result = st.session_state.get("mis_client_import_result")
+if client_result is not None:
+    st.divider()
+    st.subheader("Client workbook validation")
+    meta_cols = st.columns(4)
+    meta_cols[0].metric("Schema", client_result.schema_id or "Unknown")
+    meta_cols[1].metric("Template version", client_result.template_version or "Unknown")
+    meta_cols[2].metric("Workbook mode", client_result.workbook_mode or "Unknown")
+    meta_cols[3].metric("Schedules included", len(client_result.included_sheets))
+    if client_result.ready:
+        st.success("Structural and typed validation completed without blocking errors. This is not an approval of account mappings or financial information.")
+    else:
+        st.error("Blocking validation errors found. Correct the workbook and validate it again; this result is not ready for downstream processing.")
+
+    st.caption(f"Source file: {client_result.source_file_name} · SHA-256: {client_result.source_file_sha256}")
+    with st.expander("Workbook configuration", expanded=False):
+        st.write("**Included sheets**")
+        st.write(", ".join(client_result.included_sheets) or "None")
+        st.write("**Excluded sheets**")
+        st.write(", ".join(client_result.excluded_sheets) or "None")
+
+    safe_profile_fields = [
+        "Entity name", "Entity type", "Industry", "Accounting framework",
+        "Financial year", "Period start date", "Period end date",
+        "Comparative period end date", "Currency",
+    ]
+    profile_rows = [
+        {"Field": field, "Response": client_result.entity_profile.get(field)}
+        for field in safe_profile_fields
+        if client_result.entity_profile.get(field) is not None
+    ]
+    if profile_rows:
+        st.markdown("**Entity profile**")
+        st.dataframe(pd.DataFrame(profile_rows), use_container_width=True, hide_index=True)
+
+    if client_result.schedule_status:
+        st.markdown("**Schedule availability**")
+        status_rows = [
+            {"Schedule": name, "Status": item.get("status", "")}
+            for name, item in sorted(client_result.schedule_status.items())
+        ]
+        st.dataframe(pd.DataFrame(status_rows), use_container_width=True, hide_index=True)
+
+    count_rows = [
+        {"Schedule": name, "Rows extracted": len(records)}
+        for name, records in sorted(client_result.schedules.items())
+    ]
+    if count_rows:
+        st.markdown("**Extracted row counts**")
+        st.dataframe(pd.DataFrame(count_rows), use_container_width=True, hide_index=True)
+
+    if client_result.findings:
+        st.markdown("**Validation findings**")
+        findings_df = pd.DataFrame([
+            {
+                "Severity": finding.severity,
+                "Code": finding.code,
+                "Sheet": finding.sheet or "",
+                "Excel Row": finding.row or "",
+                "Message": finding.message,
+            }
+            for finding in client_result.findings
+        ])
+        st.dataframe(findings_df, use_container_width=True, hide_index=True)
+    else:
+        st.info("No validation findings were generated.")
+
+    if client_result.schedules:
+        st.markdown("**Extracted schedule preview**")
+        selected_schedule = st.selectbox(
+            "Choose a schedule to inspect",
+            options=sorted(client_result.schedules),
+            key="client_workbook_schedule_preview",
+        )
+        selected_records = client_result.schedules[selected_schedule]
+        preview_rows = [
+            {"Source Row": record["source_row"], **record["values"]}
+            for record in selected_records[:100]
+        ]
+        st.caption(f"Showing up to 100 of {len(selected_records)} extracted rows. Source row numbers are retained.")
+        st.dataframe(pd.DataFrame(preview_rows), use_container_width=True, hide_index=True)
+
+    if client_result.calculated_schedules:
+        with st.expander("Independently recomputed formula outputs", expanded=False):
+            selected_calculation = st.selectbox(
+                "Choose a calculated schedule",
+                options=sorted(client_result.calculated_schedules),
+                key="client_workbook_calculation_preview",
+            )
+            calculated_rows = [
+                {
+                    "Source Row": record["source_row"],
+                    "Formula Version": record["formula_version"],
+                    **record["values"],
+                }
+                for record in client_result.calculated_schedules[selected_calculation][:100]
+            ]
+            st.dataframe(pd.DataFrame(calculated_rows), use_container_width=True, hide_index=True)
+
+    st.warning("Preview only: this milestone does not persist, approve, classify or reconcile client data. No records are written to a database.")
+
+st.divider()
+st.header("Trial Balance — standalone MVP")
 
 NUMERIC_FIELDS = [
     "Opening Debit", "Opening Credit", "Period Debit", "Period Credit",
