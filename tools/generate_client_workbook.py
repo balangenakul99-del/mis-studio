@@ -219,8 +219,10 @@ def _make_statutory_register(wb, name, status, headers, widths, note):
             return f"{get_column_letter(input_col[heading])}{r}"
 
         def formula(heading, expression):
-            col = get_column_letter(check_col[heading])
-            _formula(ws, col, r, expression)
+            cell = ws.cell(r, check_col[heading])
+            cell.value = expression
+            cell.fill = PatternFill("solid", fgColor=LIGHT_GREY)
+            cell.number_format = '#,##0.00;[Red](#,##0.00);-'
 
         if name in {"GST_Books_Not_2B", "GST_2B_Not_Books", "GST_RCM_Invoice"}:
             formula("GSTIN check: length is 15", f'=IF({ref("GSTIN")}="","",IF(LEN(TRIM({ref("GSTIN")}))=15,"OK","Review"))')
@@ -254,7 +256,13 @@ def _make_statutory_register(wb, name, status, headers, widths, note):
             formula("Challan difference", f'=IF({ref("Challan Amount")}="","",({expected})-{ref("Challan Amount")})')
             formula("Payment check: on time/late/not paid", f'=IF({wage_month}="","",IF({ref("Date of Payment")}="","Not paid",IF({ref("Date of Payment")}<={due_col}{r},"On time","Late")))')
             ws.cell(r, check_col["Due Date: 15th of following month"]).number_format = "dd-mmm-yyyy"
-        status_col = get_column_letter(len(headers))
+        if name == "GST_Credit_Ledger":
+        _list_validation(ws, "B7:B306", ["Portal", "Books"])
+        _list_validation(ws, "C7:C306", ["IGST", "CGST", "SGST"])
+    if name in {"PF_Short_NonDeduction", "ESIC_Short_NonDeduction"}:
+        type_col = get_column_letter(input_col["Type (Non-deduction/Short deduction)"])
+        _list_validation(ws, f"{type_col}7:{type_col}306", ["Non-deduction", "Short deduction"])
+    status_col = get_column_letter(len(headers))
     _list_validation(ws, f"{status_col}7:{status_col}306", ["Pending", "Solved"])
     ws.auto_filter.ref = f"A6:{status_col}306"
     ws.freeze_panes = "A7"
