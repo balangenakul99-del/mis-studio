@@ -56,35 +56,34 @@ class FormulaEngineTests(unittest.TestCase):
         self.assertIsNone(rows[2]["values"]["Actual Gross"])
         self.assertIsNone(rows[2]["values"]["Gross Income"])
 
-    def test_ageing_boundaries_and_signed_single_bucket(self):
-        period_end = date(2026, 12, 31)
+    def test_party_ageing_only_checks_bucket_total(self):
+        buckets = {"0-45": 100, "46-90": 50, "91-180": 25, "181-365": 10, "Remaining (Oldest)": 15}
         schedules = {
             "Debtor_Ageing": [
-                record("Debtor_Ageing", 6, {"Due Date": date(2026, 12, 31), "Outstanding Amount": -50}),
-                record("Debtor_Ageing", 7, {"Due Date": date(2026, 12, 1), "Outstanding Amount": 100}),
-                record("Debtor_Ageing", 8, {"Due Date": date(2026, 11, 30), "Outstanding Amount": 200}),
-                record("Debtor_Ageing", 9, {"Due Date": date(2026, 10, 2), "Outstanding Amount": 300}),
-                record("Debtor_Ageing", 10, {"Due Date": date(2026, 7, 4), "Outstanding Amount": 400}),
-                record("Debtor_Ageing", 11, {"Due Date": date(2026, 7, 3), "Outstanding Amount": 500}),
+                record("Debtor_Ageing", 6, {"Name of the Party": "Customer A", "Closing Balance": 200, **buckets}),
+                record("Debtor_Ageing", 7, {"Name of the Party": "Customer B", "Closing Balance": 100,
+                    "0-45": 100, "46-90": 0, "91-180": 0, "181-365": 0, "Remaining (Oldest)": 0}),
+                record("Creditor_Ageing", 6, {"Name of the Party": "Supplier A", "Closing Balance": -50,
+                    "0-45": -20, "46-90": -10, "91-180": -10, "181-365": -5, "Remaining (Oldest)": -5}),
+                record("Creditor_Ageing", 7, {"Name of the Party": "Supplier B", "Closing Balance": 100,
+                    "0-45": 90, "46-90": 0, "91-180": 0, "181-365": 0, "Remaining (Oldest)": 0}),
             ]
         }
-        calculated, findings = validate_and_calculate(schedules, period_end)
-        self.assertEqual(findings, [])
-        rows = calculated["Debtor_Ageing"]
-        self.assertEqual(rows[0]["values"]["Not Due (auto)"], Decimal("-50"))
-        self.assertEqual(rows[1]["values"]["1-30 Days (auto)"], Decimal("100"))
-        self.assertEqual(rows[2]["values"]["31-60 Days (auto)"], Decimal("200"))
-        self.assertEqual(rows[3]["values"]["61-90 Days (auto)"], Decimal("300"))
-        self.assertEqual(rows[4]["values"]["91-180 Days (auto)"], Decimal("400"))
-        self.assertEqual(rows[5]["values"]["Over 180 Days (auto)"], Decimal("500"))
-        expected_totals = [Decimal("-50"), Decimal("100"), Decimal("200"), Decimal("300"), Decimal("400"), Decimal("500")]
-        for row, expected in zip(rows, expected_totals):
-            buckets = [row["values"][name] for name in (
-                "Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)",
-                "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)",
-            )]
-            self.assertEqual(sum(v or Decimal(0) for v in buckets), expected)
-            self.assertEqual(sum(v is not None and v != 0 for v in buckets), 1)
+        calculated, findings = validate_and_calculate(schedules, None)
+        self.assertEqual(calculated["Debtor_Ageing"][0]["values"], {})
+        self.assertEqual(calculated["Creditor_Ageing"][0]["values"], {})
+        self.assertEqual([f["code"] for f in findings], ["AGEING_TOTAL_MISMATCH"])
+        self.assertEqual(findings[0]["sheet"], "Creditor_Ageing")
+        self.assertEqual(findings[0]["row"], 7)
+
+    def test_party_ageing_warns_when_bucket_is_blank(self):
+        schedules = {"Debtor_Ageing": [record("Debtor_Ageing", 6, {
+            "Closing Balance": 100, "0-45": 100, "46-90": 0, "91-180": None,
+            "181-365": 0, "Remaining (Oldest)": 0,
+        })]}
+        calculated, findings = validate_and_calculate(schedules, None)
+        self.assertEqual(findings[0]["code"], "AGEING_TOTAL_INCOMPLETE")
+        self.assertEqual(findings[0]["severity"], "Warning")
 
     def test_cash_bank_sign_convention(self):
         schedules = {
