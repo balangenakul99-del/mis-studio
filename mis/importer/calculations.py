@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-FORMULA_VERSION = "1.1"
+FORMULA_VERSION = "1.2"
 
 
 def parse_decimal(value: Any) -> Decimal | None:
@@ -48,8 +48,8 @@ NUMERIC_FIELDS = {
     "TB_Current": {"Opening Debit", "Opening Credit", "Period Debit", "Period Credit", "Closing Debit", "Closing Credit"},
     "TB_Comparative": {"Opening Debit", "Opening Credit", "Period Debit", "Period Credit", "Closing Debit", "Closing Credit"},
     "Salary_Register": {"Present Days", "Week off", "PH", "PL", "CL", "SL", "Actual Basic", "Actual DA", "Actual HRA", "Actual CONV", "Actual TA", "Actual SP.ALL", "Actual OTHER.ALL", "Actual BONUS", "Actual SITE.ALLOW.", "Actual ARREARS", "Actual FUEL ALLOW.", "Basic", "DA", "HRA", "CONV", "TA", "SP.ALL", "OTHER.ALL", "BONUS", "SITE.ALLOW.", "ARREARS", "FUEL ALLOW.", "OT HRS", "Overtime/Pib", "Diff.Basic", "PF", "ESI", "PT", "IT", "LWF", "Other Deduction", "Food", "Loan", "Advance", "Deduction 1"},
-    "Debtor_Ageing": {"Invoice Amount", "Outstanding Amount"},
-    "Creditor_Ageing": {"Invoice Amount", "Outstanding Amount"},
+    "Debtor_Ageing": {"Closing Balance", "0-45", "46-90", "91-180", "181-365", "Remaining (Oldest)"},
+    "Creditor_Ageing": {"Closing Balance", "0-45", "46-90", "91-180", "181-365", "Remaining (Oldest)"},
     "Inventory": {"Quantity", "Unit Cost", "Net Realisable Value (total)"},
     "Fixed_Assets": {"Opening Cost", "Additions", "Disposals (cost)", "Opening Acc. Depreciation", "Depreciation for Period", "Acc. Depreciation on Disposals"},
     "Borrowings": {"Sanctioned Amount", "Opening Balance", "Drawn", "Repaid", "Interest Rate % p.a.", "Interest for Period", "EMI / Instalment", "Due within 12 Months"},
@@ -67,8 +67,7 @@ NUMERIC_FIELDS = {
 }
 
 DATE_FIELDS = {
-    "Debtor_Ageing": {"Invoice Date", "Due Date"},
-    "Creditor_Ageing": {"Invoice Date", "Due Date"},
+
     "Inventory": {"Last Movement Date"},
     "Fixed_Assets": {"Put to Use Date"},
     "Borrowings": {"Maturity Date"},
@@ -81,8 +80,7 @@ DATE_FIELDS = {
 
 FORMULA_FIELDS = {
     "Salary_Register": {"Actual Gross", "Gross Income", "Gross Deduction", "Net Amount"},
-    "Debtor_Ageing": {"Days Overdue (auto)", "Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)"},
-    "Creditor_Ageing": {"Days Overdue (auto)", "Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)"},
+
     "Inventory": {"Stock Value (auto)", "Age in Days (auto)"},
     "Fixed_Assets": {"Closing Cost (auto)", "Closing Acc. Depreciation (auto)", "Net Block (auto)"},
     "Borrowings": {"Closing Balance (auto)"},
@@ -140,21 +138,6 @@ def _formula_values(sheet: str, values: dict[str, Any], period_end: date | None)
         income = out["Gross Income"]
         deductions = out["Gross Deduction"]
         out["Net Amount"] = None if income is None or deductions is None else income - deductions
-
-    elif sheet in {"Debtor_Ageing", "Creditor_Ageing"}:
-        due = parse_date(values.get("Due Date"))
-        outstanding = _number(values, "Outstanding Amount")
-        if due is not None and period_end is not None:
-            days = max(0, (period_end - due).days)
-            out["Days Overdue (auto)"] = days
-            bucket_names = ("Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)")
-            selected = 0 if due >= period_end else 1 if days <= 30 else 2 if days <= 60 else 3 if days <= 90 else 4 if days <= 180 else 5
-            for index, name in enumerate(bucket_names):
-                out[name] = outstanding if outstanding is not None and index == selected else Decimal(0) if outstanding is not None else None
-        else:
-            out["Days Overdue (auto)"] = None
-            for name in ("Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)"):
-                out[name] = None
 
     elif sheet == "Inventory":
         qty, cost = _number(values, "Quantity"), _number(values, "Unit Cost")
@@ -242,6 +225,17 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                 if raw is not None and not (isinstance(raw, str) and raw.startswith("=")):
                     findings.append({"severity": "Error", "code": "FORMULA_FIELD_OVERWRITTEN", "message": "A calculated field was overwritten; the supplied value was not used.", "sheet": sheet, "row": record["source_row"]})
                     invalid_fields.add(field)
+
+            # Party-wise ageing is client-prepared. Check only that the five buckets add to Closing Balance.
+            if sheet in {"Debtor_Ageing", "Creditor_Ageing"} and not invalid_fields:
+                bucket_names = ("0-45", "46-90", "91-180", "181-365", "Remaining (Oldest)")
+                closing = _number(values, "Closing Balance")
+                bucket_values = [_number(values, name) for name in bucket_names]
+                if closing is not None:
+                    if any(value is None for value in bucket_values):
+                        findings.append({"severity": "Warning", "code": "AGEING_TOTAL_INCOMPLETE", "message": "Closing Balance is supplied, but one or more ageing buckets are blank; enter zero where a bucket has no balance.", "sheet": sheet, "row": record["source_row"]})
+                    elif sum(bucket_values, Decimal(0)) != closing:
+                        findings.append({"severity": "Error", "code": "AGEING_TOTAL_MISMATCH", "message": "The five ageing buckets do not add up to Closing Balance.", "sheet": sheet, "row": record["source_row"]})
 
             # Do not calculate a row from malformed inputs. Raw values remain available for correction.
             row_calculated = {} if invalid_fields else _formula_values(sheet, values, period_end)
