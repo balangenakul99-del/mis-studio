@@ -219,6 +219,26 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
                 })
             result.schedules[name] = records
 
+        # Control_Totals is a form-style sheet (data begins at row 5), not a register.
+        if "Control_Totals" in result.included_sheets:
+            ws = wb["Control_Totals"]
+            headers = FORM_HEADERS["Control_Totals"]
+            records = []
+            for row_num, row_values in enumerate(
+                ws.iter_rows(min_row=5, max_col=len(headers), values_only=True), start=5
+            ):
+                values = list(row_values)
+                if all(_is_blank(v) or (header in FORMULA_FIELDS.get("Control_Totals", set())
+                                        and isinstance(v, str) and v.startswith("="))
+                       for header, v in zip(headers, values)):
+                    continue
+                records.append({
+                    "source_sheet": "Control_Totals",
+                    "source_row": row_num,
+                    "values": dict(zip(headers, values)),
+                })
+            result.schedules["Control_Totals"] = records
+
         for schedule, item in result.schedule_status.items():
             status = item["status"]
             included = schedule in result.included_sheets
