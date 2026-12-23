@@ -12,6 +12,7 @@ are recomputed in Python rather than read from cached workbook values.
 """
 
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 from openpyxl import load_workbook
