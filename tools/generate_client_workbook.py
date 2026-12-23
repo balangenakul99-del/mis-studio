@@ -258,7 +258,7 @@ def _make_statutory_register(wb, name, status, headers, widths, note):
             ws.cell(r, check_col["Due Date: 15th of following month"]).number_format = "dd-mmm-yyyy"
             ws.cell(r, input_col["Wage Month"]).number_format = "mmm-yyyy"
             ws.cell(r, input_col["Date of Payment"]).number_format = "dd-mmm-yyyy"
-        if name == "GST_Credit_Ledger":
+    if name == "GST_Credit_Ledger":
         _list_validation(ws, "B7:B306", ["Portal", "Books"])
         _list_validation(ws, "C7:C306", ["IGST", "CGST", "SGST"])
     if name in {"PF_Short_NonDeduction", "ESIC_Short_NonDeduction"}:
