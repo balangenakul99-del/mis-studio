@@ -26,7 +26,11 @@ class TypedValueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_date("31-12-2026")
         with self.assertRaises(ValueError):
-            parse_date(46022)
+            parse_date("31-12-2026")
+        self.assertEqual(parse_date(46113), date(2026, 4, 1))
+        self.assertEqual(parse_date(46113.5), date(2026, 4, 1))
+        with self.assertRaises(ValueError):
+            parse_date(0)
 
 
 class FormulaEngineTests(unittest.TestCase):
@@ -77,6 +81,15 @@ class FormulaEngineTests(unittest.TestCase):
         self.assertEqual([f["code"] for f in findings], ["AGEING_TOTAL_MISMATCH"])
         self.assertEqual(findings[0]["sheet"], "Creditor_Ageing")
         self.assertEqual(findings[0]["row"], 7)
+
+    def test_party_ageing_ignores_sub_paise_float_noise(self):
+        schedules = {"Debtor_Ageing": [record("Debtor_Ageing", 7, {
+            "Closing Balance": 957962.52, "0-45": 0, "46-90": 0,
+            "91-180": 36818.070000000065, "181-365": 921144.45,
+            "Remaining (Oldest)": 0,
+        })]}
+        _calculated, findings = validate_and_calculate(schedules, None)
+        self.assertEqual(findings, [])
 
     def test_party_ageing_warns_when_bucket_is_blank(self):
         schedules = {"Debtor_Ageing": [record("Debtor_Ageing", 6, {
