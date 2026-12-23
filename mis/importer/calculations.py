@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-FORMULA_VERSION = "1.2"
+FORMULA_VERSION = "1.3"
 
 
 def parse_decimal(value: Any) -> Decimal | None:
@@ -64,6 +64,18 @@ NUMERIC_FIELDS = {
     "Contingencies": {"Amount"},
     "Operational_KPIs": {"Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"},
     "Control_Totals": {"Schedule Total", "TB / Source Total"},
+    "GST_Books_Not_2B": {"Taxable Value", "IGST", "CGST", "SGST"},
+    "GST_2B_Not_Books": {"Taxable Value", "IGST", "CGST", "SGST"},
+    "GST_1_vs_3B": {"GSTR-1 IGST", "GSTR-1 CGST", "GSTR-1 SGST", "GSTR-3B IGST", "GSTR-3B CGST", "GSTR-3B SGST"},
+    "GST_Credit_Ledger": {"Opening", "Addition", "Utilisation"},
+    "GST_2B_Amount_Mismatch": {"Books Invoice Value", "Books CGST", "Books SGST", "Books IGST", "Portal Invoice Value", "Portal CGST", "Portal SGST", "Portal IGST"},
+    "GST_RCM_Invoice": {"Invoice Value"},
+    "GST_RCM_Pending": {"Gross Total"},
+    "PF_Contribution": {"Employee Contribution", "Employer Contribution", "Admin Charges", "Challan Amount"},
+    "ESIC_Contribution": {"Employee Contribution", "Employer Contribution", "Challan Amount"},
+    "ESIC_Short_NonDeduction": {"Gross Amount"},
+    "PF_Short_NonDeduction": {"Gross Amount"},
+    "PT_NonDeduction": {"PT Amount Not Deducted"},
 }
 
 DATE_FIELDS = {
@@ -76,6 +88,11 @@ DATE_FIELDS = {
     "GST": {"Filing Date"},
     "TDS_TCS_Income_Tax": {"Payment Date"},
     "Contingencies": {"Expected Date"},
+    "GST_Books_Not_2B": {"Invoice Date"},
+    "GST_2B_Not_Books": {"Invoice Date"},
+    "GST_2B_Amount_Mismatch": {"Invoice Date"},
+    "GST_RCM_Invoice": {"Invoice Date"},
+    "GST_RCM_Pending": {"Invoice Date"},
 }
 
 FORMULA_FIELDS = {
