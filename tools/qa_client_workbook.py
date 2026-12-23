@@ -110,6 +110,8 @@ def run_workbook_checks(path: Path) -> int:
     check("_MIS_METADATA" in workbook.sheetnames, "Missing _MIS_METADATA sheet")
     check(workbook["_MIS_METADATA"]["B1"].value == "MIS_CLIENT_INPUT_V1", "Unexpected schema ID")
     check(workbook["_MIS_METADATA"]["B2"].value == "1.3", "Unexpected template version")
+    check(len([name for name in workbook.sheetnames if name != "_MIS_METADATA"]) == 37,
+          "Expected 37 client-facing sheets in the universal v1.3 workbook")
     salary_headers = [
         "Month", "Year", "ID", "Name", "Department", "Location", "Designation", "Bank Name",
         "Bank A/c No.", "IFSC Code", "PF A/c No.", "UAN No", "ESI No.", "Present Days",
