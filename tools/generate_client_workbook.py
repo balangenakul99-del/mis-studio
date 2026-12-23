@@ -16,9 +16,10 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.utils import get_column_letter
+from mis.importer.statutory_schedules import STATUTORY_SHEETS, statutory_headers
 
 SCHEMA_ID = "MIS_CLIENT_INPUT_V1"
-TEMPLATE_VERSION = "1.2"
+TEMPLATE_VERSION = "1.3"
 FORMULA_ROWS = 500
 
 # (sheet name, status, exact headers, column widths, note)
@@ -105,6 +106,9 @@ REGISTERS = [
      "Use consistent KPI definitions, units, periods and sources."),
 ]
 
+for _name, (_inputs, _checks, _note) in STATUTORY_SHEETS.items():
+    REGISTERS.append((_name, "Conditional", list(statutory_headers(_name)), [22] * len(statutory_headers(_name)), _note))
+
 MANDATORY = {"TB_Current", "Cash_Bank"}
 ALWAYS_INCLUDED = {"Instructions", "Entity_Profile", "Data_Availability", "TB_Current", "Cash_Bank", "Control_Totals"}
 SHEET_ORDER = [
@@ -112,7 +116,7 @@ SHEET_ORDER = [
     "Salary_Register", "Salary_Components", "Debtor_Ageing", "Creditor_Ageing", "Inventory",
     "Fixed_Assets", "Borrowings", "Cash_Bank", "Sales", "Purchases", "Budget_Forecast",
     "Cash_Flow_Support", "Segments", "GST", "TDS_TCS_Income_Tax", "Related_Parties",
-    "Contingencies", "Operational_KPIs", "Control_Totals"
+    "Contingencies", "Operational_KPIs", "GST_Books_Not_2B", "GST_2B_Not_Books", "GST_1_vs_3B", "GST_Credit_Ledger", "GST_2B_Amount_Mismatch", "GST_RCM_Invoice", "GST_RCM_Pending", "GST_GSTIN_Master", "PF_Contribution", "PF_Short_NonDeduction", "ESIC_Contribution", "ESIC_Short_NonDeduction", "PT_NonDeduction", "Control_Totals"
 ]
 
 NAVY = "17365D"
@@ -170,6 +174,8 @@ def _formula(ws, col, row, expression):
 
 
 def _make_register(wb, name, status, headers, widths, note, example=True):
+    if name in STATUTORY_SHEETS:
+        return _make_statutory_register(wb, name, status, headers, widths, note)
     ws = wb.create_sheet(name)
     _title(ws, f"MIS STUDIO | {name}", f"[{status}] {note}", len(headers))
     _headers(ws, headers, widths)
@@ -187,6 +193,31 @@ def _make_register(wb, name, status, headers, widths, note, example=True):
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     ws.page_setup.fitToWidth = 1
     ws.sheet_view.zoomScale = 80
+    return ws
+
+
+
+def _make_statutory_register(wb, name, status, headers, widths, note):
+    ws = wb.create_sheet(name)
+    inputs, checks, _note = STATUTORY_SHEETS[name]
+    _title(ws, f"MIS STUDIO | {name}", f"[{status}] {note} A Review result is a prompt for examination, not an automatic violation.", len(headers))
+    ws.cell(4, 1, "EXAMPLE — IGNORE THIS ROW")
+    for cell in ws[4][:len(headers)]:
+        cell.fill = PatternFill("solid", fgColor=LIGHT_GREY)
+        cell.font = Font(italic=True, color="666666")
+    _headers(ws, headers, widths, row=6)
+    input_end, check_end = len(inputs), len(inputs) + len(checks)
+    for r in range(7, 307):
+        for col in range(1, len(headers) + 1):
+            cell = ws.cell(r, col)
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            cell.fill = PatternFill("solid", fgColor=INPUT_YELLOW if col <= input_end else LIGHT_GREY if col <= check_end else PALE_BLUE)
+        ws.cell(r, len(headers), "Pending")
+    status_col = get_column_letter(len(headers))
+    _list_validation(ws, f"{status_col}7:{status_col}306", ["Pending", "Solved"])
+    ws.auto_filter.ref = f"A6:{status_col}306"
+    ws.freeze_panes = "A7"
+    ws.sheet_view.zoomScale = 75
     return ws
 
 
@@ -249,6 +280,7 @@ def _make_availability(wb):
         ("Related_Parties", "Related-party information", "Not available", ""),
         ("Contingencies", "Contingencies and commitments", "Not available", ""),
         ("Operational_KPIs", "Operational KPIs", "Not available", ""),
+        *[(name, note, "Not applicable", "") for name, (_inputs, _checks, note) in STATUTORY_SHEETS.items()],
     ]
     for r, entry in enumerate(entries, 5):
         for c, value in enumerate(entry, 1):
@@ -354,9 +386,24 @@ def _apply_formulas(wb):
 
 def _make_instructions(wb):
     ws = wb.create_sheet("Instructions")
-    _title(ws, "MIS STUDIO | CLIENT DATA COLLECTION WORKBOOK", "Template v1.2 | Schema MIS_CLIENT_INPUT_V1 | Confidential client input", 2)
+    _title(ws, "MIS STUDIO | CLIENT DATA COLLECTION WORKBOOK", "Template v1.3 | Schema MIS_CLIENT_INPUT_V1 | Confidential client input", 2)
     ws.column_dimensions["A"].width = 28
     ws.column_dimensions["B"].width = 112
+    ws.column_dimensions["C"].width = 22
+    ws["A4"] = "Matching tolerance"
+    ws["C4"] = 10
+    ws["A4"].font = Font(bold=True, color=NAVY)
+    ws["C4"].fill = PatternFill("solid", fgColor=INPUT_YELLOW)
+    ws["A8"], ws["B8"], ws["C8"] = "Sheet Name", "Schedule", "Applicable? (Yes/No)"
+    for cell in ws[8][:3]:
+        cell.font = Font(bold=True, color=WHITE)
+        cell.fill = PatternFill("solid", fgColor=BLUE)
+    for r, (name, (_inputs, _checks, note)) in enumerate(STATUTORY_SHEETS.items(), 9):
+        ws.cell(r, 1, name)
+        ws.cell(r, 2, note)
+        ws.cell(r, 3, "No")
+        ws.cell(r, 3).fill = PatternFill("solid", fgColor=INPUT_YELLOW)
+    _list_validation(ws, "C9:C21", ["Yes", "No"])
     rows = [
         ("Purpose", "Collect standardised financial and operational data for management reporting."),
         ("Start here", "Complete Entity_Profile and Data_Availability first. Then fill applicable schedules."),
@@ -448,8 +495,8 @@ def main():
 
     included = {name.strip() for name in args.include_sheets.split(",") if name.strip()}
     filename = args.output or (
-        "MIS_Studio_Client_Data_Collection_v1.2.xlsx" if args.mode == "universal"
-        else "MIS_Studio_Client_Data_Collection_Custom_v1.2.xlsx"
+        "MIS_Studio_Client_Data_Collection_v1.3.xlsx" if args.mode == "universal"
+        else "MIS_Studio_Client_Data_Collection_Custom_v1.3.xlsx"
     )
     path = generate(Path(filename), args.mode, included)
     print(f"Created: {path.resolve()}")
