@@ -231,7 +231,9 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
         except ValueError:
             continue
         if month_key and tax_key:
-            portal_credit_closings[(month_key, tax_key, "Portal")] = (opening or Decimal(0)) + (addition or Decimal(0)) - (utilisation or Decimal(0))
+            key = (month_key, tax_key, "Portal")
+            closing = (opening or Decimal(0)) + (addition or Decimal(0)) - (utilisation or Decimal(0))
+            portal_credit_closings[key] = portal_credit_closings.get(key, Decimal(0)) + closing
 
     for sheet, records in schedules.items():
         numeric_fields = NUMERIC_FIELDS.get(sheet, set())
