@@ -1,0 +1,236 @@
+"""Strict typed validation and deterministic formula recomputation for client workbooks."""
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+FORMULA_VERSION = "1.0"
+
+
+def parse_decimal(value: Any) -> Decimal | None:
+    """Return Decimal, None for blank; reject booleans, non-finite and malformed values."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, bool):
+        raise ValueError("Boolean is not a numeric amount.")
+    if isinstance(value, Decimal):
+        result = value
+    elif isinstance(value, (int, float)):
+        result = Decimal(str(value))
+    elif isinstance(value, str):
+        text = value.strip().replace(",", "").replace("₹", "").replace(" ", "")
+        if text.startswith("(") and text.endswith(")"):
+            text = "-" + text[1:-1]
+        try:
+            result = Decimal(text)
+        except InvalidOperation as exc:
+            raise ValueError("Invalid numeric value.") from exc
+    else:
+        raise ValueError("Invalid numeric value.")
+    if not result.is_finite():
+        raise ValueError("Numeric value must be finite.")
+    return result
+
+
+def parse_date(value: Any) -> date | None:
+    """Accept Excel-native date/datetime values only; never guess text or serial dates."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    raise ValueError("Date must be stored as an Excel date.")
+
+
+NUMERIC_FIELDS = {
+    "TB_Current": {"Opening Debit", "Opening Credit", "Period Debit", "Period Credit", "Closing Debit", "Closing Credit"},
+    "TB_Comparative": {"Opening Debit", "Opening Credit", "Period Debit", "Period Credit", "Closing Debit", "Closing Credit"},
+    "Salary_Register": {"Paid Days", "Basic", "HRA", "Other Allowances", "Bonus/Incentive", "Employee PF", "Employee ESI", "Professional Tax", "TDS", "Other Deductions", "Employer PF", "Employer ESI"},
+    "Debtor_Ageing": {"Invoice Amount", "Outstanding Amount"},
+    "Creditor_Ageing": {"Invoice Amount", "Outstanding Amount"},
+    "Inventory": {"Quantity", "Unit Cost", "Net Realisable Value (total)"},
+    "Fixed_Assets": {"Opening Cost", "Additions", "Disposals (cost)", "Opening Acc. Depreciation", "Depreciation for Period", "Acc. Depreciation on Disposals"},
+    "Borrowings": {"Sanctioned Amount", "Opening Balance", "Drawn", "Repaid", "Interest Rate % p.a.", "Interest for Period", "EMI / Instalment", "Due within 12 Months"},
+    "Cash_Bank": {"Balance as per Books", "Balance as per Statement", "Cheques Issued not Presented", "Deposits not Credited", "Other Items (+/-)"},
+    "Sales": {"Quantity", "Rate", "Taxable Value", "CGST", "SGST", "IGST"},
+    "Purchases": {"Quantity", "Rate", "Taxable Value", "CGST", "SGST", "IGST"},
+    "Budget_Forecast": {"Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"},
+    "Segments": {"Revenue", "Direct Cost", "Allocated Cost", "Headcount"},
+    "GST": {"Outward Taxable as per Books", "Outward Taxable as per GSTR-1", "Output Tax", "ITC as per Books", "ITC as per GSTR-2B", "Tax Paid in Cash"},
+    "TDS_TCS_Income_Tax": {"Amount as per Books", "Amount Paid / Credited"},
+    "Related_Parties": {"Transaction Value", "Closing Balance"},
+    "Contingencies": {"Amount"},
+    "Operational_KPIs": {"Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"},
+}
+
+DATE_FIELDS = {
+    "Debtor_Ageing": {"Invoice Date", "Due Date"},
+    "Creditor_Ageing": {"Invoice Date", "Due Date"},
+    "Inventory": {"Last Movement Date"},
+    "Fixed_Assets": {"Put to Use Date"},
+    "Borrowings": {"Maturity Date"},
+    "Sales": {"Invoice Date"},
+    "Purchases": {"Invoice Date"},
+    "GST": {"Filing Date"},
+    "TDS_TCS_Income_Tax": {"Payment Date"},
+    "Contingencies": {"Expected Date"},
+}
+
+FORMULA_FIELDS = {
+    "Salary_Register": {"Gross Pay (auto)", "Net Pay (auto)", "Employer Cost (auto)"},
+    "Debtor_Ageing": {"Days Overdue (auto)", "Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)"},
+    "Creditor_Ageing": {"Days Overdue (auto)", "Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)"},
+    "Inventory": {"Stock Value (auto)", "Age in Days (auto)"},
+    "Fixed_Assets": {"Closing Cost (auto)", "Closing Acc. Depreciation (auto)", "Net Block (auto)"},
+    "Borrowings": {"Closing Balance (auto)"},
+    "Cash_Bank": {"Unreconciled Difference (auto)"},
+    "Sales": {"Invoice Total (auto)"},
+    "Purchases": {"Invoice Total (auto)"},
+    "Budget_Forecast": {"Total (auto)"},
+    "Segments": {"Result (auto)"},
+    "GST": {"Difference (auto)", "ITC Difference (auto)"},
+    "TDS_TCS_Income_Tax": {"Difference (auto)"},
+}
+
+
+def _sum_if_any(values: list[Decimal | None]) -> Decimal | None:
+    if all(value is None for value in values):
+        return None
+    return sum((value or Decimal(0) for value in values), Decimal(0))
+
+
+def _number(values: dict[str, Any], key: str) -> Decimal | None:
+    return parse_decimal(values.get(key))
+
+
+def _sum_fields(values: dict[str, Any], fields: tuple[str, ...]) -> Decimal | None:
+    return _sum_if_any([_number(values, field) for field in fields])
+
+
+def _difference(values: dict[str, Any], left: str, right: str) -> Decimal | None:
+    result = _sum_fields(values, (left, right))
+    if result is None:
+        return None
+    return (_number(values, left) or Decimal(0)) - (_number(values, right) or Decimal(0))
+
+
+def _formula_values(sheet: str, values: dict[str, Any], period_end: date | None) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if sheet == "Salary_Register":
+        gross = _sum_fields(values, ("Basic", "HRA", "Other Allowances", "Bonus/Incentive"))
+        out["Gross Pay (auto)"] = gross
+        deductions = _sum_fields(values, ("Employee PF", "Employee ESI", "Professional Tax", "TDS", "Other Deductions"))
+        out["Net Pay (auto)"] = None if gross is None else gross - (deductions or Decimal(0))
+        employer = _sum_fields(values, ("Employer PF", "Employer ESI"))
+        out["Employer Cost (auto)"] = None if gross is None else gross + (employer or Decimal(0))
+
+    elif sheet in {"Debtor_Ageing", "Creditor_Ageing"}:
+        due = parse_date(values.get("Due Date"))
+        outstanding = _number(values, "Outstanding Amount")
+        if due is not None and period_end is not None:
+            days = max(0, (period_end - due).days)
+            out["Days Overdue (auto)"] = days
+            bucket_names = ("Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)")
+            selected = 0 if due >= period_end else 1 if days <= 30 else 2 if days <= 60 else 3 if days <= 90 else 4 if days <= 180 else 5
+            for index, name in enumerate(bucket_names):
+                out[name] = outstanding if outstanding is not None and index == selected else Decimal(0) if outstanding is not None else None
+        else:
+            out["Days Overdue (auto)"] = None
+            for name in ("Not Due (auto)", "1-30 Days (auto)", "31-60 Days (auto)", "61-90 Days (auto)", "91-180 Days (auto)", "Over 180 Days (auto)"):
+                out[name] = None
+
+    elif sheet == "Inventory":
+        qty, cost = _number(values, "Quantity"), _number(values, "Unit Cost")
+        out["Stock Value (auto)"] = None if qty is None or cost is None else qty * cost
+        movement = parse_date(values.get("Last Movement Date"))
+        out["Age in Days (auto)"] = None if movement is None or period_end is None else max(0, (period_end - movement).days)
+
+    elif sheet == "Fixed_Assets":
+        cost = _sum_fields(values, ("Opening Cost", "Additions", "Disposals (cost)"))
+        dep = _sum_fields(values, ("Opening Acc. Depreciation", "Depreciation for Period", "Acc. Depreciation on Disposals"))
+        out["Closing Cost (auto)"] = None if cost is None else (_number(values, "Opening Cost") or Decimal(0)) + (_number(values, "Additions") or Decimal(0)) - (_number(values, "Disposals (cost)") or Decimal(0))
+        out["Closing Acc. Depreciation (auto)"] = None if dep is None else (_number(values, "Opening Acc. Depreciation") or Decimal(0)) + (_number(values, "Depreciation for Period") or Decimal(0)) - (_number(values, "Acc. Depreciation on Disposals") or Decimal(0))
+        out["Net Block (auto)"] = None if out["Closing Cost (auto)"] is None or out["Closing Acc. Depreciation (auto)"] is None else out["Closing Cost (auto)"] - out["Closing Acc. Depreciation (auto)"]
+
+    elif sheet == "Borrowings":
+        opening = _sum_fields(values, ("Opening Balance", "Drawn", "Repaid"))
+        out["Closing Balance (auto)"] = None if opening is None else (_number(values, "Opening Balance") or Decimal(0)) + (_number(values, "Drawn") or Decimal(0)) - (_number(values, "Repaid") or Decimal(0))
+
+    elif sheet == "Cash_Bank":
+        nums = [_number(values, key) for key in ("Balance as per Books", "Balance as per Statement", "Cheques Issued not Presented", "Deposits not Credited", "Other Items (+/-)")]
+        out["Unreconciled Difference (auto)"] = None if all(value is None for value in nums) else (nums[0] or Decimal(0)) - ((nums[1] or Decimal(0)) - (nums[2] or Decimal(0)) + (nums[3] or Decimal(0)) + (nums[4] or Decimal(0)))
+
+    elif sheet in {"Sales", "Purchases"}:
+        out["Invoice Total (auto)"] = _sum_fields(values, ("Taxable Value", "CGST", "SGST", "IGST"))
+
+    elif sheet == "Budget_Forecast":
+        out["Total (auto)"] = _sum_fields(values, ("Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"))
+
+    elif sheet == "Segments":
+        components = _sum_fields(values, ("Revenue", "Direct Cost", "Allocated Cost"))
+        out["Result (auto)"] = None if components is None else (_number(values, "Revenue") or Decimal(0)) - (_number(values, "Direct Cost") or Decimal(0)) - (_number(values, "Allocated Cost") or Decimal(0))
+
+    elif sheet == "GST":
+        out["Difference (auto)"] = _difference(values, "Outward Taxable as per Books", "Outward Taxable as per GSTR-1")
+        out["ITC Difference (auto)"] = _difference(values, "ITC as per Books", "ITC as per GSTR-2B")
+
+    elif sheet == "TDS_TCS_Income_Tax":
+        out["Difference (auto)"] = _difference(values, "Amount as per Books", "Amount Paid / Credited")
+
+    return out
+
+
+def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_end_value: Any):
+    """Return calculated rows and safe findings; raw schedule values are never modified."""
+    findings: list[dict[str, Any]] = []
+    calculated: dict[str, list[dict[str, Any]]] = {}
+    try:
+        period_end = parse_date(period_end_value)
+    except ValueError:
+        period_end = None
+
+    for sheet, records in schedules.items():
+        numeric_fields = NUMERIC_FIELDS.get(sheet, set())
+        date_fields = DATE_FIELDS.get(sheet, set())
+        formula_fields = FORMULA_FIELDS.get(sheet, set())
+        output_rows = []
+        for record in records:
+            values = record["values"]
+            invalid_fields: set[str] = set()
+            for field in numeric_fields:
+                raw = values.get(field)
+                if raw is None or (isinstance(raw, str) and not raw.strip()):
+                    continue
+                try:
+                    parse_decimal(raw)
+                except ValueError:
+                    invalid_fields.add(field)
+                    findings.append({"severity": "Error", "code": "NUMERIC_INVALID", "message": "A numeric field contains an invalid value.", "sheet": sheet, "row": record["source_row"]})
+            for field in date_fields:
+                raw = values.get(field)
+                if raw is None or (isinstance(raw, str) and not raw.strip()):
+                    continue
+                try:
+                    parse_date(raw)
+                except ValueError:
+                    invalid_fields.add(field)
+                    findings.append({"severity": "Error", "code": "DATE_INVALID", "message": "A date field is not stored as a valid Excel date.", "sheet": sheet, "row": record["source_row"]})
+            for field in formula_fields:
+                raw = values.get(field)
+                if raw is not None and not (isinstance(raw, str) and raw.startswith("=")):
+                    findings.append({"severity": "Error", "code": "FORMULA_FIELD_OVERWRITTEN", "message": "A calculated field was overwritten; the supplied value was not used.", "sheet": sheet, "row": record["source_row"]})
+                    invalid_fields.add(field)
+
+            # Do not calculate a row from malformed inputs. Raw values remain available for correction.
+            row_calculated = {} if invalid_fields else _formula_values(sheet, values, period_end)
+            output_rows.append({
+                "source_sheet": sheet,
+                "source_row": record["source_row"],
+                "formula_version": FORMULA_VERSION,
+                "values": row_calculated,
+            })
+        if output_rows:
+            calculated[sheet] = output_rows
+    return calculated, findings
