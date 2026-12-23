@@ -104,6 +104,13 @@ class ClientWorkbookImporterTests(unittest.TestCase):
             if name:
                 availability.cell(row, 3).value = "Available" if name in {"TB_Current", "Cash_Bank", "GST_1_vs_3B", "PF_Contribution"} else "Not available"
 
+
+        tb = wb["TB_Current"]
+        tb["A6"], tb["B6"] = "L001", "Bank"
+        tb["E6"], tb["I6"] = 0, 100
+        cash = wb["Cash_Bank"]
+        cash["A6"], cash["D6"], cash["E6"] = "Bank", 100, 100
+
         gst = wb["GST_1_vs_3B"]
         gst["A7"] = "Apr-26"
         gst["B7"], gst["C7"], gst["D7"] = 100, 20, 20
