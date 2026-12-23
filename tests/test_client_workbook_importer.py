@@ -64,7 +64,7 @@ class ClientWorkbookImporterTests(unittest.TestCase):
         result = import_client_workbook(payload, "synthetic-client.xlsx")
 
         self.assertEqual(result.schema_id, "MIS_CLIENT_INPUT_V1")
-        self.assertEqual(result.template_version, "1.0")
+        self.assertEqual(result.template_version, "1.2")
         self.assertEqual(result.workbook_mode, "custom")
         self.assertEqual(result.source_file_sha256, original_hash)
         self.assertEqual(result.source_file_name, "synthetic-client.xlsx")
