@@ -245,7 +245,7 @@ def _make_statutory_register(wb, name, status, headers, widths, note):
             formula("Check: Review if above tolerance", f'=IF({diff}{r}="","",IF(ABS({diff}{r})>Instructions!$C$4,"Review","OK"))')
         elif name == "GST_GSTIN_Master":
             wrong, correct = ref("Wrong GSTIN (blank if missing)"), ref("Correct GSTIN")
-            formula("Check: length, missing in master, or PAN (characters 3-12) differs", f'=IF(AND({wrong}="",{correct}=""),"",IF({correct}="","Missing in master",IF(LEN(TRIM({correct}))<>15,"Review length",IF(AND({wrong}<>"",LEN(TRIM({wrong}))=15,MID(TRIM({wrong}),3,10)<>MID(TRIM({correct}),3,10)),"PAN differs","OK"))))')
+            formula("Check: length, missing in master, or PAN (characters 3-12) differs", f'=IF(AND({wrong}="",{correct}=""),"",IF({correct}="","Missing in master",IF(OR(LEN(TRIM({correct}))<>15,AND({wrong}<>"",LEN(TRIM({wrong}))<>15)),"Review length",IF(AND({wrong}<>"",MID(TRIM({wrong}),3,10)<>MID(TRIM({correct}),3,10)),"PAN differs","OK"))))')
         elif name in {"PF_Contribution", "ESIC_Contribution"}:
             due_col = get_column_letter(check_col["Due Date: 15th of following month"])
             challan_col = get_column_letter(check_col["Challan difference"])
@@ -256,6 +256,8 @@ def _make_statutory_register(wb, name, status, headers, widths, note):
             formula("Challan difference", f'=IF({ref("Challan Amount")}="","",({expected})-{ref("Challan Amount")})')
             formula("Payment check: on time/late/not paid", f'=IF({wage_month}="","",IF({ref("Date of Payment")}="","Not paid",IF({ref("Date of Payment")}<={due_col}{r},"On time","Late")))')
             ws.cell(r, check_col["Due Date: 15th of following month"]).number_format = "dd-mmm-yyyy"
+            ws.cell(r, input_col["Wage Month"]).number_format = "mmm-yyyy"
+            ws.cell(r, input_col["Date of Payment"]).number_format = "dd-mmm-yyyy"
         if name == "GST_Credit_Ledger":
         _list_validation(ws, "B7:B306", ["Portal", "Books"])
         _list_validation(ws, "C7:C306", ["IGST", "CGST", "SGST"])
@@ -452,7 +454,10 @@ def _make_instructions(wb):
     rows = [
         ("Purpose", "Collect standardised financial and operational data for management reporting."),
         ("Start here", "Complete Entity_Profile and Data_Availability first. Then fill applicable schedules."),
-        ("Register layout", "Row 1 title; row 2 note; row 4 headings; row 5 example; enter actual data from row 6. The importer ignores row 5."),
+        ("Register layout", "Core registers: row 1 title; row 2 note; row 4 headings; row 5 example; data from row 6. Statutory schedules: row 1 title; row 2 note; row 4 example; row 6 headings; data from row 7 to 306. Examples are never imported."),
+        ("Statutory schedules", "GST, PF, ESIC and PT schedules are conditional. Mark each applicable schedule Yes in the Instructions register and Available in Data_Availability. Yellow columns are client inputs, grey columns are calculated checks, and the last three columns are auditor observation, auditee comment and Pending/Solved status."),
+        ("Matching tolerance", "Instructions!C4 defaults to 10. GST return and 2B tax difference checks use this amount. A Review result is a prompt to examine the difference, not an automatic statutory violation."),
+        ("PF / ESIC timing", "Enter Wage Month as an Excel date (displayed as MMM-YYYY). The 15th-of-following-month check is indicative only; verify applicable rules, extensions and due-date notifications before concluding late payment."),
         ("Form layout", "Entity_Profile, Data_Availability and Control_Totals use headings in row 4 and data from row 5. Entity_Profile responses are in column B."),
         ("Mandatory schedules", "Entity_Profile, Data_Availability, TB_Current and Cash_Bank."),
         ("Conditional / optional", "Complete only where applicable. Mark schedule status honestly; Not available is not Not applicable."),
@@ -501,7 +506,7 @@ def generate(output: Path, mode: str = "universal", include_sheets: set[str] | N
     _make_control_totals(wb)
     _apply_formulas(wb)
 
-    # Reorder the 24 client-facing sheets; technical metadata is hidden and excluded from client sheet count.
+    # Reorder client-facing sheets; technical metadata is hidden and excluded from client sheet count.
     ordered = [wb[name] for name in SHEET_ORDER if name in wb.sheetnames]
     wb._sheets = ordered
 
