@@ -9,6 +9,7 @@ from typing import Any
 
 from openpyxl import load_workbook
 from tools.generate_client_workbook import REGISTERS, SCHEMA_ID, TEMPLATE_VERSION, ALWAYS_INCLUDED
+from mis.importer.calculations import FORMULA_FIELDS, parse_date, validate_and_calculate
 
 ENTITY_FIELDS = [
     "Entity name", "Entity type", "Industry", "PAN", "GSTIN",
@@ -50,6 +51,7 @@ class ImportResult:
     entity_profile: dict[str, Any] = field(default_factory=dict)
     schedule_status: dict[str, dict[str, Any]] = field(default_factory=dict)
     schedules: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    calculated_schedules: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
 
     @property
@@ -163,8 +165,11 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
             result.add("Error", "PROFILE_REQUIRED", "A required entity profile response is missing.", "Entity_Profile")
         for field_name in DATE_FIELDS:
             value = result.entity_profile.get(field_name)
-            if not _is_blank(value) and not hasattr(value, "year"):
-                result.add("Error", "PROFILE_DATE_INVALID", "A profile date is not stored as a valid Excel date.", "Entity_Profile")
+            if not _is_blank(value):
+                try:
+                    parse_date(value)
+                except ValueError:
+                    result.add("Error", "PROFILE_DATE_INVALID", "A profile date is not stored as a valid Excel date.", "Entity_Profile")
 
         ws = wb["Data_Availability"]
         for row_num, row in enumerate(ws.iter_rows(min_row=5, max_col=4, values_only=True), start=5):
@@ -203,7 +208,9 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
                 ws.iter_rows(min_row=6, max_col=len(headers), values_only=True), start=6
             ):
                 values = list(row_values)
-                if all(_is_blank(v) for v in values):
+                formula_fields = FORMULA_FIELDS.get(name, set())
+                if all(_is_blank(v) or (header in formula_fields and isinstance(v, str) and v.startswith("="))
+                       for header, v in zip(headers, values)):
                     continue
                 records.append({
                     "source_sheet": name,
@@ -223,6 +230,12 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
                 result.add(severity, "AVAILABLE_SCHEDULE_EMPTY", "A schedule marked Available contains no data rows.", schedule)
             elif status in {"Not applicable", "Not available"} and rows:
                 result.add("Warning", "SCHEDULE_STATUS_CONTRADICTION", "A schedule contains data but is marked Not applicable or Not available; review the status.", schedule)
+
+        result.calculated_schedules, calculation_findings = validate_and_calculate(
+            result.schedules, result.entity_profile.get("Period end date")
+        )
+        for finding in calculation_findings:
+            result.add(finding["severity"], finding["code"], finding["message"], finding["sheet"], finding["row"])
 
         known_visible = REGISTER_NAMES | set(ALWAYS_INCLUDED)
         for name in sorted(visible_sheets - known_visible):
