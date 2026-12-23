@@ -140,6 +140,7 @@ def run_workbook_checks(path: Path) -> int:
     check(workbook["Instructions"]["C8"].value == "No" and workbook["Instructions"]["C20"].value == "No",
           "Statutory applicability must default to No")
 
+    checked = 0
     statutory_formula_cells = {
         "GST_Books_Not_2B": ["I7"],
         "GST_2B_Not_Books": ["I7"],
@@ -171,7 +172,6 @@ def run_workbook_checks(path: Path) -> int:
 
     actual_headers = [workbook["Salary_Register"].cell(4, col).value for col in range(1, 59)]
     check(actual_headers == salary_headers, "Salary_Register headings do not match the v1.1 58-column payroll schema")
-    checked = 0
     for sheet_name, cells in FORMULA_CELLS.items():
         check(sheet_name in workbook.sheetnames, f"Missing required QA sheet: {sheet_name}")
         for cell_ref in cells:
