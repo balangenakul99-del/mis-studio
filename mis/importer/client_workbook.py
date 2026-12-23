@@ -55,6 +55,7 @@ class ImportResult:
     calculated_schedules: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
     audit_records: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    schedule_applicability: dict[str, str] = field(default_factory=dict)
 
     @property
     def errors(self) -> list[Finding]:
@@ -174,6 +175,28 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
                 except ValueError:
                     result.add("Error", "PROFILE_DATE_INVALID", "A profile date is not stored as a valid Excel date.", "Entity_Profile")
 
+        ws = wb["Instructions"]
+        for row_num, row in enumerate(ws.iter_rows(min_row=8, max_row=20, max_col=3, values_only=True), start=8):
+            schedule_name, _schedule_note, applicable = row
+            if _is_blank(schedule_name) and _is_blank(applicable):
+                continue
+            schedule_name = str(schedule_name).strip() if not _is_blank(schedule_name) else ""
+            applicable_text = str(applicable).strip() if not _is_blank(applicable) else ""
+            if schedule_name not in STATUTORY_SHEETS:
+                result.add("Error", "APPLICABILITY_UNKNOWN_SCHEDULE", "Instructions applicability register contains an unknown statutory schedule.", "Instructions", row_num)
+                continue
+            if schedule_name in result.schedule_applicability:
+                result.add("Error", "APPLICABILITY_DUPLICATE", "A statutory schedule has more than one applicability entry.", "Instructions", row_num)
+                continue
+            if applicable_text not in {"Yes", "No"}:
+                result.add("Error", "APPLICABILITY_INVALID", "Statutory applicability must be Yes or No.", "Instructions", row_num)
+                continue
+            result.schedule_applicability[schedule_name] = applicable_text
+
+        for schedule_name in STATUTORY_SHEETS:
+            if schedule_name not in result.schedule_applicability:
+                result.add("Error", "APPLICABILITY_MISSING", "A statutory schedule has no Yes/No applicability response.", "Instructions")
+
         ws = wb["Data_Availability"]
         for row_num, row in enumerate(ws.iter_rows(min_row=5, max_col=4, values_only=True), start=5):
             schedule, _requirement, status, remarks = row
@@ -256,6 +279,16 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
                     "values": dict(zip(headers, values)),
                 })
             result.schedules["Control_Totals"] = records
+
+        for schedule_name, applicable in result.schedule_applicability.items():
+            status = result.schedule_status.get(schedule_name, {}).get("status")
+            has_rows = bool(result.schedules.get(schedule_name))
+            if applicable == "Yes" and schedule_name not in result.included_sheets:
+                result.add("Error", "APPLICABLE_SCHEDULE_EXCLUDED", "A statutory schedule marked applicable is excluded from this workbook.", "Instructions")
+            elif applicable == "No" and has_rows:
+                result.add("Warning", "APPLICABILITY_DATA_CONTRADICTION", "A statutory schedule contains data but is marked not applicable; review the selection.", schedule_name)
+            elif applicable == "Yes" and status == "Not applicable":
+                result.add("Warning", "APPLICABILITY_STATUS_CONTRADICTION", "The Instructions register says applicable, but Data_Availability says Not applicable.", schedule_name)
 
         for schedule, item in result.schedule_status.items():
             status = item["status"]
