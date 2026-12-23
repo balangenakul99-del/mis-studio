@@ -269,8 +269,26 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
             elif status in {"Not applicable", "Not available"} and rows:
                 result.add("Warning", "SCHEDULE_STATUS_CONTRADICTION", "A schedule contains data but is marked Not applicable or Not available; review the status.", schedule)
 
+        tolerance = 10
+        if "Instructions" in actual_sheets:
+            raw_tolerance = wb["Instructions"]["C4"].value
+            if not _is_blank(raw_tolerance):
+                try:
+                    from mis.importer.calculations import parse_decimal
+                    parsed_tolerance = parse_decimal(raw_tolerance)
+                    if parsed_tolerance is not None and parsed_tolerance >= 0:
+                        tolerance = parsed_tolerance
+                    else:
+                        result.add("Warning", "MATCH_TOLERANCE_INVALID", "Matching tolerance must be non-negative; default 10 was used.", "Instructions", 4)
+                except ValueError:
+                    result.add("Warning", "MATCH_TOLERANCE_INVALID", "Matching tolerance must be non-negative; default 10 was used.", "Instructions", 4)
+        for sheet_name, audit_rows in result.audit_records.items():
+            for audit_row in audit_rows:
+                status_value = audit_row["values"].get("Status")
+                if not _is_blank(status_value) and str(status_value).strip() not in {"Pending", "Solved"}:
+                    result.add("Error", "AUDIT_STATUS_INVALID", "Audit status must be Pending or Solved.", sheet_name, audit_row["source_row"])
         result.calculated_schedules, calculation_findings = validate_and_calculate(
-            result.schedules, result.entity_profile.get("Period end date")
+            result.schedules, result.entity_profile.get("Period end date"), tolerance
         )
         for finding in calculation_findings:
             result.add(finding["severity"], finding["code"], finding["message"], finding["sheet"], finding["row"])
