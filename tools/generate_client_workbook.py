@@ -462,8 +462,8 @@ def main():
 
     included = {name.strip() for name in args.include_sheets.split(",") if name.strip()}
     filename = args.output or (
-        "MIS_Studio_Client_Data_Collection_v1.xlsx" if args.mode == "universal"
-        else "MIS_Studio_Client_Data_Collection_Custom_v1.xlsx"
+        "MIS_Studio_Client_Data_Collection_v1.1.xlsx" if args.mode == "universal"
+        else "MIS_Studio_Client_Data_Collection_Custom_v1.1.xlsx"
     )
     path = generate(Path(filename), args.mode, included)
     print(f"Created: {path.resolve()}")
