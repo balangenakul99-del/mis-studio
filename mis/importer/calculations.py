@@ -213,7 +213,10 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
     except ValueError:
         period_end = None
 
-    tolerance = parse_decimal(matching_tolerance)
+    try:
+        tolerance = parse_decimal(matching_tolerance)
+    except ValueError:
+        tolerance = Decimal("10")
     if tolerance is None or tolerance < 0:
         tolerance = Decimal("10")
     portal_credit_closings: dict[tuple[str, str, str], Decimal] = {}
@@ -223,7 +226,10 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
             continue
         month_key = str(values.get("Month", "")).strip()
         tax_key = str(values.get("Tax Head (IGST/CGST/SGST)", "")).strip()
-        opening, addition, utilisation = (_number(values, key) for key in ("Opening", "Addition", "Utilisation"))
+        try:
+            opening, addition, utilisation = (_number(values, key) for key in ("Opening", "Addition", "Utilisation"))
+        except ValueError:
+            continue
         if month_key and tax_key and any(v is not None for v in (opening, addition, utilisation)):
             portal_credit_closings[(month_key, tax_key, "Portal")] = (opening or Decimal(0)) + (addition or Decimal(0)) - (utilisation or Decimal(0))
 
