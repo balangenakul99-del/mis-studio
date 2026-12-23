@@ -5,7 +5,7 @@ Workbook size: **Exactly 24 sheets**
 Schema identifier: `MIS_CLIENT_INPUT_V1`  
 Template version: `1.2`
 
-This document is authoritative for workbook generation and ingestion. Preserve sheet names and headings exactly. Template v1.2 updates the Debtor_Ageing and Creditor_Ageing schemas; older v1.0 and v1.1 workbooks are not accepted as v1.2 unless regenerated using the current template.
+This document is authoritative for workbook generation and ingestion. Preserve sheet names and headings exactly. Template v1.3 updates the Debtor_Ageing and Creditor_Ageing schemas; older v1.0 and v1.1 workbooks are not accepted as v1.2 unless regenerated using the current template.
 
 ## 1. Workbook modes
 
