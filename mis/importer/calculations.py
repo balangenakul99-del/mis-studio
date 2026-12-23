@@ -5,6 +5,8 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from openpyxl.utils.datetime import from_excel
+
 FORMULA_VERSION = "1.3"
 
 
@@ -34,14 +36,28 @@ def parse_decimal(value: Any) -> Decimal | None:
 
 
 def parse_date(value: Any) -> date | None:
-    """Accept Excel-native date/datetime values only; never guess text or serial dates."""
+    """Accept native dates and valid Excel serial dates; reject ambiguous text."""
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
         return value
-    raise ValueError("Date must be stored as an Excel date.")
+    if isinstance(value, bool):
+        raise ValueError("Date must be stored as an Excel date.")
+    if isinstance(value, (int, float, Decimal)):
+        try:
+            serial = Decimal(str(value))
+            if not serial.is_finite() or serial < 1 or serial > 2958465:
+                raise ValueError
+            converted = from_excel(float(serial))
+            if isinstance(converted, datetime):
+                return converted.date()
+            if isinstance(converted, date):
+                return converted
+        except (TypeError, ValueError, OverflowError):
+            pass
+    raise ValueError("Date must be stored as an Excel date or valid Excel serial.")
 
 
 NUMERIC_FIELDS = {
@@ -351,8 +367,8 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                 if closing is not None:
                     if any(value is None for value in bucket_values):
                         findings.append({"severity": "Warning", "code": "AGEING_TOTAL_INCOMPLETE", "message": "Closing Balance is supplied, but one or more ageing buckets are blank; enter zero where a bucket has no balance.", "sheet": sheet, "row": record["source_row"]})
-                    elif sum(bucket_values, Decimal(0)) != closing:
-                        findings.append({"severity": "Error", "code": "AGEING_TOTAL_MISMATCH", "message": "The five ageing buckets do not add up to Closing Balance.", "sheet": sheet, "row": record["source_row"]})
+                    elif sum(bucket_values, Decimal(0)).quantize(Decimal("0.01")) != closing.quantize(Decimal("0.01")):
+                        findings.append({"severity": "Error", "code": "AGEING_TOTAL_MISMATCH", "message": "The five ageing buckets do not add up to Closing Balance (rounded to two decimal places).", "sheet": sheet, "row": record["source_row"]})
 
             # Do not calculate a row from malformed inputs. Raw values remain available for correction.
             output_rows.append({
