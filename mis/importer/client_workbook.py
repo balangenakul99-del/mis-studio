@@ -207,20 +207,35 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
             ws = wb[name]
             headers = REGISTER_HEADERS[name]
             records: list[dict[str, Any]] = []
-            for row_num, row_values in enumerate(
-                ws.iter_rows(min_row=6, max_col=len(headers), values_only=True), start=6
-            ):
+            audit_rows: list[dict[str, Any]] = []
+            is_statutory = name in STATUTORY_SHEETS
+            first_data_row = 7 if is_statutory else 6
+            row_iter = ws.iter_rows(min_row=first_data_row, max_row=306 if is_statutory else None, max_col=len(headers), values_only=True)
+            for row_num, row_values in enumerate(row_iter, start=first_data_row):
                 values = list(row_values)
                 formula_fields = FORMULA_FIELDS.get(name, set())
                 if all(_is_blank(v) or (header in formula_fields and isinstance(v, str) and v.startswith("="))
                        for header, v in zip(headers, values)):
                     continue
-                records.append({
-                    "source_sheet": name,
-                    "source_row": row_num,
-                    "values": dict(zip(headers, values)),
-                })
+                if is_statutory:
+                    input_names = statutory_input_headers(name)
+                    check_names = statutory_check_headers(name)
+                    input_values = {key: values[headers.index(key)] for key in input_names}
+                    check_values = {key: values[headers.index(key)] for key in check_names}
+                    audit_values = {key: values[headers.index(key)] for key in AUDIT_FIELDS}
+                    if any(not _is_blank(v) for v in input_values.values()):
+                        records.append({"source_sheet": name, "source_row": row_num, "values": input_values, "checks": check_values})
+                    if any(not _is_blank(v) for v in audit_values.values()):
+                        audit_rows.append({"source_sheet": name, "source_row": row_num, "values": audit_values})
+                else:
+                    records.append({
+                        "source_sheet": name,
+                        "source_row": row_num,
+                        "values": dict(zip(headers, values)),
+                    })
             result.schedules[name] = records
+            if audit_rows:
+                result.audit_records[name] = audit_rows
 
         # Control_Totals is a form-style sheet (data begins at row 5), not a register.
         if "Control_Totals" in result.included_sheets:
