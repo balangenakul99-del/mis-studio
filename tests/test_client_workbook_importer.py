@@ -32,6 +32,9 @@ class ClientWorkbookImporterTests(unittest.TestCase):
             if label in answers:
                 profile.cell(row, 2).value = answers[label]
 
+        for row in range(8, 21):
+            wb["Instructions"].cell(row, 3).value = "No"
+
         availability = wb["Data_Availability"]
         for row in range(5, availability.max_row + 1):
             schedule = availability.cell(row, 1).value
