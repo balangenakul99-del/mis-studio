@@ -10,6 +10,7 @@ from typing import Any
 from openpyxl import load_workbook
 from tools.generate_client_workbook import REGISTERS, SCHEMA_ID, TEMPLATE_VERSION, ALWAYS_INCLUDED
 from mis.importer.calculations import FORMULA_FIELDS, parse_date, validate_and_calculate
+from mis.importer.statutory_schedules import STATUTORY_SHEETS, statutory_input_headers, statutory_check_headers, AUDIT_FIELDS
 
 ENTITY_FIELDS = [
     "Entity name", "Entity type", "Industry", "PAN", "GSTIN",
@@ -53,6 +54,7 @@ class ImportResult:
     schedules: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     calculated_schedules: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
+    audit_records: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
     @property
     def errors(self) -> list[Finding]:
@@ -90,7 +92,7 @@ def _is_blank(value: Any) -> bool:
 
 
 def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.xlsx") -> ImportResult:
-    """Validate and extract a v1.0 workbook from immutable bytes; never writes to the source."""
+    """Validate and extract a v1.3 workbook from immutable bytes; never writes to the source."""
     result = ImportResult(
         source_file_name=Path(file_name).name,
         source_file_sha256=sha256(file_bytes).hexdigest(),
@@ -146,12 +148,13 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
             if expected is None:
                 result.add("Error", "SHEET_UNSUPPORTED", "The workbook contains an unsupported included sheet.", name)
                 continue
-            header_row = next(ws.iter_rows(min_row=4, max_row=4, values_only=True), ())
+            header_number = 6 if name in STATUTORY_SHEETS else 4
+            header_row = next(ws.iter_rows(min_row=header_number, max_row=header_number, values_only=True), ())
             actual = list(header_row[:len(expected)])
             if actual != expected:
-                result.add("Error", "HEADER_MISMATCH", "Column headings or order do not match the supported v1.0 schema.", name, 4)
+                result.add("Error", "HEADER_MISMATCH", "Column headings or order do not match the supported v1.3 schema.", name, header_number)
             if any(value is not None for value in header_row[len(expected):]):
-                result.add("Error", "EXTRA_HEADER", "Unexpected additional column heading found.", name, 4)
+                result.add("Error", "EXTRA_HEADER", "Unexpected additional column heading found.", name, header_number)
         if result.errors:
             return result
 
