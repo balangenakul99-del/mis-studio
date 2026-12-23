@@ -285,9 +285,28 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                 fields = ("Employee Contribution", "Employer Contribution", "Admin Charges") if sheet == "PF_Contribution" else ("Employee Contribution", "Employer Contribution")
                 expected = _sum_fields(values, fields)
                 challan = _number(values, "Challan Amount")
+                if expected is not None and challan is not None:
+                    row_calculated["Challan difference"] = expected - challan
                 if expected is not None and challan is not None and abs(expected - challan) > tolerance:
                     findings.append({"severity": "Warning", "code": "STATUTORY_CHALLAN_DIFFERENCE_REVIEW", "message": "Challan amount differs from contribution components; review the difference.", "sheet": sheet, "row": record["source_row"]})
             row_calculated = {} if invalid_fields else _formula_values(sheet, values, period_end)
+            if sheet in {"GST_Books_Not_2B", "GST_2B_Not_Books", "GST_RCM_Invoice"} and not invalid_fields:
+                gstin = str(values.get("GSTIN") or "").strip()
+                if gstin:
+                    row_calculated["GSTIN check: length is 15"] = "OK" if len(gstin) == 15 else "Review"
+            if sheet == "GST_GSTIN_Master" and not invalid_fields:
+                wrong = str(values.get("Wrong GSTIN (blank if missing)") or "").strip()
+                correct = str(values.get("Correct GSTIN") or "").strip()
+                if wrong or correct:
+                    if not correct:
+                        check_value = "Missing in master"
+                    elif len(correct) != 15 or (wrong and len(wrong) != 15):
+                        check_value = "Review length"
+                    elif wrong and wrong[2:12] != correct[2:12]:
+                        check_value = "PAN differs"
+                    else:
+                        check_value = "OK"
+                    row_calculated["Check: length, missing in master, or PAN (characters 3-12) differs"] = check_value
             if sheet == "GST_Credit_Ledger" and not invalid_fields:
                 opening, addition, utilisation = (_number(values, key) for key in ("Opening", "Addition", "Utilisation"))
                 if any(value is not None for value in (opening, addition, utilisation)):
