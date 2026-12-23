@@ -1,11 +1,11 @@
-# MIS Studio — Client Data Collection Workbook Specification v1.1
+# MIS Studio — Client Data Collection Workbook Specification v1.2
 
 Status: **Locked product specification**  
 Workbook size: **Exactly 24 sheets**  
 Schema identifier: `MIS_CLIENT_INPUT_V1`  
-Template version: `1.1`
+Template version: `1.2`
 
-This document is authoritative for workbook generation and ingestion. Preserve sheet names and headings exactly. Template v1.1 updates the Salary_Register schema; older v1.0 workbooks are not accepted as v1.1 unless regenerated using the current template.
+This document is authoritative for workbook generation and ingestion. Preserve sheet names and headings exactly. Template v1.2 updates the Debtor_Ageing and Creditor_Ageing schemas; older v1.0 and v1.1 workbooks are not accepted as v1.2 unless regenerated using the current template.
 
 ## 1. Workbook modes
 
@@ -103,17 +103,17 @@ Component Name | Type | Fixed or Variable | TB Ledger Name | Remarks
 Controlled values should be offered for Type and Fixed or Variable, while allowing extension via documented values.
 
 ### 8. Debtor_Ageing [Conditional]
-Customer Name | GSTIN | Invoice No | Invoice Date | Due Date | Invoice Amount | Outstanding Amount | Days Overdue (auto) | Not Due (auto) | 1-30 Days (auto) | 31-60 Days (auto) | 61-90 Days (auto) | 91-180 Days (auto) | Over 180 Days (auto) | Disputed | MSME
+Name of the Party | Closing Balance | 0-45 | 46-90 | 91-180 | 181-365 | Remaining (Oldest)
 
 ### 9. Creditor_Ageing [Conditional]
-Supplier Name | GSTIN | Invoice No | Invoice Date | Due Date | Invoice Amount | Outstanding Amount | Days Overdue (auto) | Not Due (auto) | 1-30 Days (auto) | 31-60 Days (auto) | 61-90 Days (auto) | 91-180 Days (auto) | Over 180 Days (auto) | Disputed | MSME
+Name of the Party | Closing Balance | 0-45 | 46-90 | 91-180 | 181-365 | Remaining (Oldest)
 
 Ageing semantics:
-- As-at date = Entity_Profile Period end date.
-- Days Overdue = max(0, as-at date - Due Date). Preserve a separate notion of not-yet-due based on Due Date > as-at date.
-- Allocate the entire outstanding amount to exactly one bucket: Not Due, 1–30, 31–60, 61–90, 91–180, or Over 180 days. All other bucket cells must be zero or blank by a consistent documented rule; importer must recompute and validate allocation.
-- A blank due date or blank as-at date must not create a false bucket; flag it for review.
-- Preserve credit balances/negative outstanding amounts and allocate their signed value to the applicable bucket.
+- One row per customer in Debtor_Ageing and one row per supplier in Creditor_Ageing.
+- The client supplies the closing balance and its ageing breakup as at the reporting date. The five ageing buckets are client-prepared amounts, not formulas.
+- The five ageing buckets must add exactly to Closing Balance. The importer performs only this total check; a mismatch is an Error and a blank bucket where Closing Balance is supplied is a Warning (enter zero for an empty bucket).
+- No invoice-level fields, due-date calculation, ageing bucket allocation, days-overdue calculation or other recalculations are performed.
+- Preserve negative/credit balances and include their signed values in the appropriate client-prepared ageing bucket.
 
 ### 10. Inventory [Conditional]
 Item Code | Item Name | Category | Location | Unit | Quantity | Unit Cost | Stock Value (auto) | Net Realisable Value (total) | Last Movement Date | Age in Days (auto)
@@ -240,8 +240,7 @@ Control_Totals is a reconciliation/control page, not a substitute for independen
 - Validate required fields, data types, dates, numeric values and duplicate keys without deleting records.
 - Preserve blank vs zero and negative values.
 - Recompute every auto field independently. Compare workbook formula values where available, but do not rely solely on cached formula results.
-- Use Period end date as ageing cut-off.
-- Validate ageing bucket exclusivity and sum to outstanding amount.
+- For Debtor_Ageing and Creditor_Ageing, validate only that the five client-entered ageing buckets total Closing Balance. Do not calculate bucket allocations or days overdue.
 - Validate formula arithmetic and reconciliation differences.
 - Maintain source workbook name/hash, sheet, row number and import timestamp.
 - Return row-level Errors and Warnings with no silent data correction.
@@ -270,7 +269,7 @@ Control_Totals is a reconciliation/control page, not a substitute for independen
 7. Blank values remain distinct from numeric zero.
 8. Negative balances and amounts are preserved.
 9. Salary formulas match the v1.1 payroll definitions and leave incomplete rows blank.
-10. Ageing uses the profile period end date and allocates each outstanding amount to exactly one bucket.
+10. Debtor and creditor ageing use the seven-column party-wise format; the five client-entered buckets must total Closing Balance, with no date-based or bucket recalculations.
 11. Inventory, fixed asset, borrowing, cash/bank, invoice, budget, segment and tax formula fields are recomputed and checked.
 12. Control totals expose differences and do not auto-adjust source data.
 13. No actual client data or secrets are included in repository fixtures.
