@@ -243,6 +243,34 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                     findings.append({"severity": "Error", "code": "FORMULA_FIELD_OVERWRITTEN", "message": "A calculated field was overwritten; the supplied value was not used.", "sheet": sheet, "row": record["source_row"]})
                     invalid_fields.add(field)
 
+            if sheet in {"GST_Books_Not_2B", "GST_2B_Not_Books", "GST_RCM_Invoice"}:
+                gstin = values.get("GSTIN")
+                if gstin is not None and str(gstin).strip() and len(str(gstin).strip()) != 15:
+                    findings.append({"severity": "Warning", "code": "GSTIN_LENGTH_REVIEW", "message": "GSTIN is not 15 characters; review the identifier.", "sheet": sheet, "row": record["source_row"]})
+            if sheet == "GST_GSTIN_Master":
+                wrong = values.get("Wrong GSTIN (blank if missing)")
+                correct = values.get("Correct GSTIN")
+                for gstin in (wrong, correct):
+                    if gstin is not None and str(gstin).strip() and len(str(gstin).strip()) != 15:
+                        findings.append({"severity": "Warning", "code": "GSTIN_LENGTH_REVIEW", "message": "GSTIN is not 15 characters; review the identifier.", "sheet": sheet, "row": record["source_row"]})
+                if wrong and correct and len(str(wrong).strip()) >= 12 and len(str(correct).strip()) >= 12 and str(wrong).strip()[2:12] != str(correct).strip()[2:12]:
+                    findings.append({"severity": "Warning", "code": "GSTIN_PAN_REVIEW", "message": "The PAN portion of the GSTIN values differs; review the master data.", "sheet": sheet, "row": record["source_row"]})
+            if sheet == "GST_1_vs_3B" and not invalid_fields:
+                g1 = _sum_fields(values, ("GSTR-1 IGST", "GSTR-1 CGST", "GSTR-1 SGST"))
+                g3 = _sum_fields(values, ("GSTR-3B IGST", "GSTR-3B CGST", "GSTR-3B SGST"))
+                if g1 is not None and g3 is not None and abs(g1 - g3) > Decimal("10"):
+                    findings.append({"severity": "Warning", "code": "GST_RETURN_DIFFERENCE_REVIEW", "message": "GSTR-1 and GSTR-3B totals differ; review the difference against the workbook tolerance.", "sheet": sheet, "row": record["source_row"]})
+            if sheet == "GST_2B_Amount_Mismatch" and not invalid_fields:
+                books = _sum_fields(values, ("Books CGST", "Books SGST", "Books IGST"))
+                portal = _sum_fields(values, ("Portal CGST", "Portal SGST", "Portal IGST"))
+                if books is not None and portal is not None and abs(books - portal) > Decimal("10"):
+                    findings.append({"severity": "Warning", "code": "GST_2B_TAX_DIFFERENCE_REVIEW", "message": "Books and portal tax amounts differ; review the invoice against the workbook tolerance.", "sheet": sheet, "row": record["source_row"]})
+            if sheet in {"PF_Contribution", "ESIC_Contribution"} and not invalid_fields:
+                fields = ("Employee Contribution", "Employer Contribution", "Admin Charges") if sheet == "PF_Contribution" else ("Employee Contribution", "Employer Contribution")
+                expected = _sum_fields(values, fields)
+                challan = _number(values, "Challan Amount")
+                if expected is not None and challan is not None and abs(expected - challan) > Decimal("10"):
+                    findings.append({"severity": "Warning", "code": "STATUTORY_CHALLAN_DIFFERENCE_REVIEW", "message": "Challan amount differs from contribution components; review the difference.", "sheet": sheet, "row": record["source_row"]})
             # Party-wise ageing is client-prepared. Check only that the five buckets add to Closing Balance.
             if sheet in {"Debtor_Ageing", "Creditor_Ageing"} and not invalid_fields:
                 bucket_names = ("0-45", "46-90", "91-180", "181-365", "Remaining (Oldest)")
