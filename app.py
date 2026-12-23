@@ -77,7 +77,7 @@ if client_result is not None:
                 {"Schedule": name, "Applicable?": value}
                 for name, value in sorted(client_result.schedule_applicability.items())
             ]
-            st.dataframe(pd.DataFrame(applicability_rows), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(applicability_rows), width="stretch", hide_index=True)
 
     safe_profile_fields = [
         "Entity name", "Entity type", "Industry", "Accounting framework",
@@ -91,7 +91,7 @@ if client_result is not None:
     ]
     if profile_rows:
         st.markdown("**Entity profile**")
-        st.dataframe(pd.DataFrame(profile_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(profile_rows), width="stretch", hide_index=True)
 
     if client_result.schedule_status:
         st.markdown("**Schedule availability**")
@@ -99,7 +99,7 @@ if client_result is not None:
             {"Schedule": name, "Status": item.get("status", "")}
             for name, item in sorted(client_result.schedule_status.items())
         ]
-        st.dataframe(pd.DataFrame(status_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(status_rows), width="stretch", hide_index=True)
 
     count_rows = [
         {"Schedule": name, "Rows extracted": len(records)}
@@ -107,7 +107,7 @@ if client_result is not None:
     ]
     if count_rows:
         st.markdown("**Extracted row counts**")
-        st.dataframe(pd.DataFrame(count_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(count_rows), width="stretch", hide_index=True)
 
     if client_result.findings:
         st.markdown("**Validation findings**")
@@ -116,12 +116,12 @@ if client_result is not None:
                 "Severity": finding.severity,
                 "Code": finding.code,
                 "Sheet": finding.sheet or "",
-                "Excel Row": finding.row or "",
+                "Excel Row": str(finding.row) if finding.row is not None else "",
                 "Message": finding.message,
             }
             for finding in client_result.findings
         ])
-        st.dataframe(findings_df, use_container_width=True, hide_index=True)
+        st.dataframe(findings_df, width="stretch", hide_index=True)
     else:
         st.info("No validation findings were generated.")
 
@@ -146,7 +146,7 @@ if client_result is not None:
             for record in selected_records[:100]
         ]
         st.caption(f"Showing up to 100 of {len(selected_records)} extracted rows. Source row numbers are retained.")
-        st.dataframe(pd.DataFrame(preview_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(preview_rows), width="stretch", hide_index=True)
 
     if client_result.audit_records:
         with st.expander("Auditor observations and auditee comments", expanded=False):
@@ -156,7 +156,7 @@ if client_result is not None:
                     {"Source Row": record["source_row"], **record["values"]}
                     for record in audit_rows[:100]
                 ]
-                st.dataframe(pd.DataFrame(audit_preview), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(audit_preview), width="stretch", hide_index=True)
 
     if client_result.calculated_schedules:
         with st.expander("Independently recomputed formula outputs", expanded=False):
@@ -173,7 +173,7 @@ if client_result is not None:
                 }
                 for record in client_result.calculated_schedules[selected_calculation][:100]
             ]
-            st.dataframe(pd.DataFrame(calculated_rows), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(calculated_rows), width="stretch", hide_index=True)
 
     st.warning("Preview only: this milestone does not persist, approve, classify or reconcile client data. No records are written to a database.")
 
@@ -257,7 +257,7 @@ if uploaded:
 
     source.columns = [str(c).strip() if not pd.isna(c) else "" for c in source.columns]
     st.subheader("Source preview")
-    st.dataframe(source.head(12), use_container_width=True)
+    st.dataframe(source.head(12), width="stretch")
 
     columns = ["— Not supplied —"] + [c for c in source.columns if c]
     st.subheader("Map source columns")
@@ -364,13 +364,13 @@ if "mis_normalized" in st.session_state:
     a.metric("Rows imported", len(normalized))
     b.metric("Errors", errors)
     c.metric("Warnings", warnings)
-    st.dataframe(totals, use_container_width=True)
+    st.dataframe(totals, width="stretch")
     if findings.empty:
         st.success("No validation findings were identified by the current MVP checks. This is not an audit or assurance conclusion.")
     else:
-        st.dataframe(findings, use_container_width=True)
+        st.dataframe(findings, width="stretch")
     st.subheader("Normalized Trial Balance")
-    st.dataframe(normalized, use_container_width=True)
+    st.dataframe(normalized, width="stretch")
     st.download_button("Download normalized CSV", normalized.to_csv(index=False).encode("utf-8-sig"), "mis_normalized_trial_balance.csv", "text/csv")
     st.download_button("Download review workbook", make_excel(normalized, findings, totals), "mis_trial_balance_review.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 else:
