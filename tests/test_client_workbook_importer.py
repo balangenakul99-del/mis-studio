@@ -14,7 +14,7 @@ class ClientWorkbookImporterTests(unittest.TestCase):
     def make_workbook(self):
         temp = tempfile.TemporaryDirectory()
         path = Path(temp.name) / "client.xlsx"
-        generate(path, mode="custom", include_sheets={"TB_Current", "Cash_Bank"})
+        generate(path, mode="custom", include_sheets={"TB_Current", "Cash_Bank", "Debtor_Ageing"})
         wb = load_workbook(path)
         profile = wb["Entity_Profile"]
         answers = {
@@ -55,6 +55,13 @@ class ClientWorkbookImporterTests(unittest.TestCase):
         cash.cell(6, 1).value = "Bank"
         cash.cell(6, 4).value = 100
         cash.cell(6, 5).value = 100
+
+        # Row 5 is normally the example slot, but client replacement data there
+        # must be retained rather than silently dropped.
+        ageing = wb["Debtor_Ageing"]
+        ageing.cell(5, 1).value = "First Customer"
+        ageing.cell(5, 2).value = 100
+        ageing.cell(5, 3).value = 100
         wb.save(path)
         payload = path.read_bytes()
         wb.close()
@@ -82,6 +89,9 @@ class ClientWorkbookImporterTests(unittest.TestCase):
             result.calculated_schedules["Cash_Bank"][0]["values"]["Unreconciled Difference (auto)"],
             0,
         )
+        self.assertEqual(len(result.schedules["Debtor_Ageing"]), 1)
+        self.assertEqual(result.schedules["Debtor_Ageing"][0]["source_row"], 5)
+        self.assertEqual(result.schedules["Debtor_Ageing"][0]["values"]["Name of the Party"], "First Customer")
         self.assertEqual(len(result.schedules["Control_Totals"]), 11)
         self.assertTrue(result.ready, [f.code for f in result.errors])
 
