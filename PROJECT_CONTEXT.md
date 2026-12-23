@@ -90,7 +90,7 @@ A detailed design is in `docs/MAPPING_ENGINE_DESIGN.md`. Core principles:
 - SQLite is the initial local persistence layer.
 - Do not automatically resolve suspense or infer legal framework applicability.
 
-## 8. Client Data Collection Workbook — locked v1.0 contract
+## 8. Client Data Collection Workbook — v1.2 contract
 
 The client input workbook is a standardised data contract for the MIS import engine. It contains exactly 24 sheets. The complete, authoritative sheet/column/formula/layout specification is in `docs/CLIENT_DATA_COLLECTION_WORKBOOK_SPEC.md`.
 
@@ -118,7 +118,7 @@ Both modes must use the same versioned schema, canonical sheet names and column 
 - Formulas must be prefilled sufficiently for practical client entry; Excel Table calculated-column behaviour may be used if it remains compatible with the importer.
 
 ### Formula and data safeguards
-- Ageing uses Entity_Profile reporting period end date as the as-at date; each outstanding invoice amount must be allocated to exactly one mutually exclusive bucket.
+- Debtor_Ageing and Creditor_Ageing use the seven-column party-wise format: Name of the Party, Closing Balance, 0-45, 46-90, 91-180, 181-365, Remaining (Oldest). The five client-entered buckets must total Closing Balance; no date-based or invoice-level recalculation.
 - Blank values must not be interpreted as zero unless the field definition explicitly says so. Formula blanks should remain blank when required inputs are missing.
 - Preserve negative amounts and signs.
 - No silent balancing or auto-reconciliation adjustments.
@@ -207,7 +207,7 @@ When implementing:
 - Make small, coherent changes.
 - Keep universal and customised templates schema-compatible.
 - Use exact sheet names and headers from the workbook specification.
-- Add tests for row 5 exclusion, form/register row offsets, missing/extra sheets, missing columns, blank-vs-zero, formula recomputation, date cut-off, ageing bucket exclusivity, sign preservation and reconciliation differences.
+- Add tests for row 5 exclusion, form/register row offsets, missing/extra sheets, missing columns, blank-vs-zero, formula recomputation, party-wise ageing bucket total validation, sign preservation and reconciliation differences.
 - Do not use actual client information in fixtures.
 - Do not silently change the specification; document proposed changes and ask before changing locked column names or semantics.
 - Run tests and report actual commands/results. If unable to run, state that clearly.
