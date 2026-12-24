@@ -23,12 +23,20 @@ def row(number=6, **values):
 
 class TrialBalanceNormaliserTests(unittest.TestCase):
     def test_balanced_tb_normalises_and_calculates_control_totals(self):
-        result = normalize_trial_balance([row()])
+        second = row(7, **{
+            "Ledger Code": "2000", "Ledger Name": "Capital",
+            "Opening Debit": 0, "Opening Credit": 100,
+            "Period Debit": 0, "Period Credit": 25,
+            "Closing Debit": 0, "Closing Credit": 125,
+        })
+        result = normalize_trial_balance([row(), second])
         self.assertEqual(result.status, "ready")
         self.assertEqual(result.totals["opening"].debit, Decimal("100"))
+        self.assertEqual(result.totals["opening"].credit, Decimal("100"))
         self.assertEqual(result.totals["period"].debit, Decimal("50"))
-        self.assertEqual(result.totals["period"].credit, Decimal("25"))
+        self.assertEqual(result.totals["period"].credit, Decimal("50"))
         self.assertEqual(result.totals["closing"].debit, Decimal("125"))
+        self.assertEqual(result.totals["closing"].credit, Decimal("125"))
         self.assertEqual(result.rows[0].closing_net, Decimal("125"))
 
     def test_blank_amounts_are_zero_but_source_blank_is_preserved(self):
@@ -60,7 +68,7 @@ class TrialBalanceNormaliserTests(unittest.TestCase):
 
     def test_balanced_grand_totals_do_not_hide_individual_row_mismatch(self):
         first = row(6, **{"Ledger Code": "A", "Ledger Name": "Account A", "Closing Debit": 130})
-        second = row(7, **{"Ledger Code": "B", "Ledger Name": "Account B", "Opening Debit": 0, "Period Debit": 0, "Period Credit": 0, "Closing Debit": 120})
+        second = row(7, **{"Ledger Code": "B", "Ledger Name": "Account B", "Opening Debit": 0, "Opening Credit": 0, "Period Debit": 0, "Period Credit": 0, "Closing Debit": 0, "Closing Credit": 130})
         result = normalize_trial_balance([first, second])
         self.assertTrue(result.totals["closing"].balanced)
         self.assertIn("TB_ROW_ROLLFORWARD_MISMATCH", {f.code for f in result.findings})
@@ -116,11 +124,13 @@ class TrialBalanceNormaliserTests(unittest.TestCase):
         self.assertEqual(item.source_values["Ledger Code"], "1000")
 
     def test_comparative_tb_is_a_separate_snapshot(self):
+        comparative = row()
+        comparative["source_sheet"] = "TB_Comparative"
         result = normalize_trial_balance(
-            [row()], schedule_name="TB_Comparative"
+            [comparative], schedule_name="TB_Comparative"
         )
         self.assertEqual(result.schedule_name, "TB_Comparative")
-        self.assertEqual(result.rows[0].source_sheet, "TB_Current")
+        self.assertEqual(result.rows[0].source_sheet, "TB_Comparative")
 
     def test_currency_or_profile_not_inferred_by_normaliser(self):
         result = normalize_trial_balance([row()])
