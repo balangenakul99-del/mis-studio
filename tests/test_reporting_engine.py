@@ -5,6 +5,8 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
+import pandas as pd
+
 from mis.financial.commentary import generate_commentary
 from mis.financial.comparative import build_comparative_statements
 from mis.financial.ratios import analyse_ratios
@@ -157,7 +159,7 @@ class ReportingEngineTests(unittest.TestCase):
         self.assertTrue(commentary)
         frames = build_report_frames(comparative.current, comparative=comparative, ratios=ratios, commentary=commentary)
         face_rows, _ = build_face_rows(comparative.current, "II", comparative)
-        frames["Schedule III Face"] = __import__("pandas").DataFrame(face_rows)
+        frames["Schedule III Face"] = pd.DataFrame(face_rows)
         excel = export_excel(frames, entity="Synthetic & Co", period="FY 2026-27", profile="Schedule III Division II")
         pdf = export_pdf(frames, entity="Synthetic & Co", period="FY 2026-27", profile="Schedule III Division II")
         self.assertTrue(excel.startswith(b"PK"))
