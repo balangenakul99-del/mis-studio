@@ -49,35 +49,29 @@ def analyse_ratios(
     tax_expense = _sum_classification(current, approved_mappings, {"income_tax_expense"})
     ebit = current.profit_or_loss + finance_costs + tax_expense
     equity = current.total_equity
-    current_assets = ZERO
-    current_liabilities = ZERO
-    noncurrent_assets = ZERO
-    noncurrent_liabilities = ZERO
-    for key, mapping in approved_mappings.items():
-        code = mapping.get("economic_nature_code")
-        split = mapping.get("current_noncurrent")
-        classification = CLASSIFICATION_BY_CODE.get(str(code))
-        if classification is None:
-            continue
-        amount = None
-        # Statement lines already contain sign-normalised amounts; look up matching
-        # presentation line and classification to avoid recomputing source signs.
-        for line in (*current.balance_sheet, *current.profit_and_loss):
-            if line.classification_code == code and line.presentation_line == (mapping.get("presentation_line") or classification.label):
-                amount = line.amount
-                break
-        if amount is None:
-            continue
-        if split == "Current":
-            if classification.statement_element == "ASSET":
-                current_assets += amount
-            elif classification.statement_element == "LIABILITY":
-                current_liabilities += amount
-        elif split == "Non-current":
-            if classification.statement_element == "ASSET":
-                noncurrent_assets += amount
-            elif classification.statement_element == "LIABILITY":
-                noncurrent_liabilities += amount
+    current_assets = sum(
+        (line.amount for line in current.balance_sheet if line.current_noncurrent == "Current"
+         and CLASSIFICATION_BY_CODE[line.classification_code].statement_element == "ASSET"),
+        ZERO,
+    )
+    current_liabilities = sum(
+        (line.amount for line in current.balance_sheet if line.current_noncurrent == "Current"
+         and CLASSIFICATION_BY_CODE[line.classification_code].statement_element == "LIABILITY"),
+        ZERO,
+    )
+    prior_current_assets = ZERO
+    prior_current_liabilities = ZERO
+    if comparative:
+        prior_current_assets = sum(
+            (line.amount for line in comparative.balance_sheet if line.current_noncurrent == "Current"
+             and CLASSIFICATION_BY_CODE[line.classification_code].statement_element == "ASSET"),
+            ZERO,
+        )
+        prior_current_liabilities = sum(
+            (line.amount for line in comparative.balance_sheet if line.current_noncurrent == "Current"
+             and CLASSIFICATION_BY_CODE[line.classification_code].statement_element == "LIABILITY"),
+            ZERO,
+        )
 
     prior_assets = comparative.total_assets if comparative else None
     prior_equity = comparative.total_equity if comparative else None
@@ -86,20 +80,7 @@ def analyse_ratios(
     prior_finance = _sum_classification(comparative, approved_mappings, {"finance_costs"}) if comparative else None
     prior_tax = _sum_classification(comparative, approved_mappings, {"income_tax_expense"}) if comparative else None
     prior_ebit = comparative.profit_or_loss + prior_finance + prior_tax if comparative else None
-    prior_current_assets = prior_current_liabilities = ZERO
-    if comparative:
-        for line in (*comparative.balance_sheet,):
-            # current/non-current totals are determined from the same approved mapping
-            # and classification. Multiple lines may share a classification, so
-            # aggregate the values by presentation line.
-            for mapping in approved_mappings.values():
-                if mapping.get("economic_nature_code") == line.classification_code and mapping.get("presentation_line") == line.presentation_line:
-                    if mapping.get("current_noncurrent") == "Current":
-                        if CLASSIFICATION_BY_CODE[line.classification_code].statement_element == "ASSET":
-                            prior_current_assets += line.amount
-                        elif CLASSIFICATION_BY_CODE[line.classification_code].statement_element == "LIABILITY":
-                            prior_current_liabilities += line.amount
-                    break
+
 
     rows = [
         ("net_profit_margin", "Net profit margin", _ratio(current.profit_or_loss * HUNDRED, revenue),
