@@ -139,8 +139,8 @@ def export_pdf(
     body = ParagraphStyle("SmallBody", parent=styles["BodyText"], fontSize=8, leading=10)
     story = [
         Paragraph("MIS Studio — Draft Financial Report", title),
-        Paragraph(f"{entity or 'Entity not supplied'} | {period or 'Reporting period not supplied'}", subtitle),
-        Paragraph(f"{profile} | DRAFT — NOT FOR FILING OR SIGN-OFF", subtitle),
+        Paragraph(f"{escape(entity or 'Entity not supplied')} | {escape(period or 'Reporting period not supplied')}", subtitle),
+        Paragraph(f"{escape(profile)} | DRAFT — NOT FOR FILING OR SIGN-OFF", subtitle),
         Spacer(1, 8),
     ]
     for sheet, frame in frames.items():
