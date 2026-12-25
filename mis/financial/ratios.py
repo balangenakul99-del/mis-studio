@@ -49,7 +49,11 @@ def analyse_ratios(
     tax_expense = _sum_classification(current, approved_mappings, {"income_tax_expense"})
     ebit = current.profit_or_loss + finance_costs + tax_expense
     equity = current.total_equity
-    current_split_complete = all(line.current_noncurrent in {"Current", "Non-current"} for line in current.balance_sheet)
+    current_split_complete = all(
+        line.current_noncurrent in {"Current", "Non-current"}
+        for line in current.balance_sheet
+        if CLASSIFICATION_BY_CODE[line.classification_code].statement_element in {"ASSET", "CONTRA_ASSET", "LIABILITY"}
+    )
     current_assets = sum(
         (line.amount for line in current.balance_sheet if line.current_noncurrent == "Current"
          and CLASSIFICATION_BY_CODE[line.classification_code].statement_element == "ASSET"),
@@ -63,7 +67,9 @@ def analyse_ratios(
     prior_current_assets = ZERO
     prior_current_liabilities = ZERO
     prior_split_complete = bool(comparative) and all(
-        line.current_noncurrent in {"Current", "Non-current"} for line in comparative.balance_sheet
+        line.current_noncurrent in {"Current", "Non-current"}
+        for line in comparative.balance_sheet
+        if CLASSIFICATION_BY_CODE[line.classification_code].statement_element in {"ASSET", "CONTRA_ASSET", "LIABILITY"}
     )
     if comparative:
         prior_current_assets = sum(
