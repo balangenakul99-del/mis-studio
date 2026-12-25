@@ -49,6 +49,7 @@ def analyse_ratios(
     tax_expense = _sum_classification(current, approved_mappings, {"income_tax_expense"})
     ebit = current.profit_or_loss + finance_costs + tax_expense
     equity = current.total_equity
+    current_split_complete = all(line.current_noncurrent in {"Current", "Non-current"} for line in current.balance_sheet)
     current_assets = sum(
         (line.amount for line in current.balance_sheet if line.current_noncurrent == "Current"
          and CLASSIFICATION_BY_CODE[line.classification_code].statement_element == "ASSET"),
@@ -61,6 +62,9 @@ def analyse_ratios(
     )
     prior_current_assets = ZERO
     prior_current_liabilities = ZERO
+    prior_split_complete = bool(comparative) and all(
+        line.current_noncurrent in {"Current", "Non-current"} for line in comparative.balance_sheet
+    )
     if comparative:
         prior_current_assets = sum(
             (line.amount for line in comparative.balance_sheet if line.current_noncurrent == "Current"
@@ -80,6 +84,10 @@ def analyse_ratios(
     prior_finance = _sum_classification(comparative, approved_mappings, {"finance_costs"}) if comparative else None
     prior_tax = _sum_classification(comparative, approved_mappings, {"income_tax_expense"}) if comparative else None
     prior_ebit = comparative.profit_or_loss + prior_finance + prior_tax if comparative else None
+    tax_expense_mapped = any(
+        item.get("economic_nature_code") == "income_tax_expense"
+        for item in approved_mappings.values()
+    )
 
 
     rows = [
@@ -93,14 +101,14 @@ def analyse_ratios(
          None, "%", "Profit after tax ÷ average total assets × 100", "Requires both current and comparative total assets; average is used."),
         ("asset_turnover", "Asset turnover", _ratio(revenue, (current.total_assets + prior_assets) / 2) if prior_assets is not None else None,
          None, "x", "Revenue from operations ÷ average total assets", "Measures revenue generated per unit of average assets."),
-        ("interest_coverage", "Interest coverage", _ratio(ebit, finance_costs),
-         _ratio(prior_ebit, prior_finance) if comparative and prior_finance is not None else None,
-         "x", "(Profit after tax + finance costs + classified income-tax expense) ÷ finance costs", "Approximation based on mapped P&L classes; verify tax and finance-cost completeness."),
-        ("current_ratio", "Current ratio", _ratio(current_assets, current_liabilities),
-         _ratio(prior_current_assets, prior_current_liabilities) if comparative else None,
-         "x", "Mapped current assets ÷ mapped current liabilities", "Available only when each relevant balance-sheet mapping has a reviewed current/non-current split."),
-        ("working_capital", "Net working capital", current_assets - current_liabilities,
-         prior_current_assets - prior_current_liabilities if comparative else None,
+        ("interest_coverage", "Interest coverage", _ratio(ebit, finance_costs) if tax_expense_mapped else None,
+         _ratio(prior_ebit, prior_finance) if comparative and prior_finance is not None and tax_expense_mapped else None,
+         "x", "(Profit after tax + finance costs + classified income-tax expense) ÷ finance costs", "Available only when income-tax expense is separately mapped; verify tax and finance-cost completeness."),
+        ("current_ratio", "Current ratio", _ratio(current_assets, current_liabilities) if current_split_complete else None,
+         _ratio(prior_current_assets, prior_current_liabilities) if prior_split_complete else None,
+         "x", "Mapped current assets ÷ mapped current liabilities", "Available only when every balance-sheet line has a reviewed current/non-current split."),
+        ("working_capital", "Net working capital", current_assets - current_liabilities if current_split_complete else None,
+         prior_current_assets - prior_current_liabilities if prior_split_complete else None,
          "currency", "Mapped current assets − mapped current liabilities", "Requires reviewed current/non-current classification."),
         ("expense_to_revenue", "Total expenses to revenue", _ratio(current.total_expenses * HUNDRED, revenue),
          _ratio(comparative.total_expenses * HUNDRED, prior_revenue) if comparative and prior_revenue is not None else None,
