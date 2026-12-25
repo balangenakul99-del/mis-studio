@@ -118,7 +118,7 @@ def export_excel(frames: dict[str, pd.DataFrame], *, entity: str, period: str, p
                 cell.fill = PatternFill("solid", fgColor="1F4E78")
                 cell.alignment = Alignment(wrap_text=True, vertical="center")
             ws.freeze_panes = "A6"
-            ws.auto_filter.ref = ws.dimensions
+            ws.auto_filter.ref = f"A5:{get_column_letter(ws.max_column)}{ws.max_row}"
             for column in ws.columns:
                 letter = get_column_letter(column[0].column)
                 max_length = max((len(str(cell.value or "")) for cell in column[:80]), default=10)
