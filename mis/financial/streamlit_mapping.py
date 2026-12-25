@@ -12,7 +12,7 @@ from mis.financial.comparative import build_comparative_statements
 from mis.financial.ratios import analyse_ratios
 from mis.financial.reporting import build_report_frames, export_excel, export_pdf
 from mis.financial.schedule_iii import (
-    build_face_rows, get_layout, line_by_code, lines_for_element,
+    build_face_rows, line_by_code, lines_for_classification,
 )
 from mis.financial.statements import build_financial_statements
 from mis.mapping.database import connect_database, initialize_database
@@ -69,10 +69,7 @@ def _classification_options() -> list[str]:
 def _mapping_line_options(division: str | None, classification_code: str):
     if not division or not classification_code:
         return ()
-    classification = next((item for item in canonical_taxonomy if item.code == classification_code), None)
-    if classification is None:
-        return ()
-    return lines_for_element(division, classification.statement_element)
+    return lines_for_classification(division, classification_code)
 
 
 def render_mapping_review(
@@ -137,8 +134,8 @@ def render_mapping_review(
             if division == "III" and entity_type != "NBFC":
                 st.error("Schedule III Division III is specifically for an NBFC applying Ind AS.")
                 return
-            if division != "III" and entity_type == "NBFC":
-                st.error("An Ind AS NBFC should use Division III; confirm the applicable NBFC reporting requirements.")
+            if entity_type == "NBFC" and framework == "Ind AS" and division != "III":
+                st.error("An NBFC applying Ind AS should use Schedule III Division III.")
                 return
             if not confirmed:
                 st.error("Confirm applicability before creating a usable reporting profile.")
