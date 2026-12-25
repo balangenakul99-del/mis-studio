@@ -37,15 +37,16 @@ class FinancialStatementWorkflowTests(unittest.TestCase):
             snapshot = normalize_trial_balance(source_rows)
             self.assertEqual(snapshot.status, "ready", [(item.code, item.message) for item in snapshot.findings])
             mapping_ids = []
-            for code, name, classification in [
-                ("100", "Cash", "cash_and_bank"),
-                ("200", "Trade Payables", "trade_payables"),
-                ("300", "Share Capital", "share_capital"),
+            for code, name, classification, face_line, split in [
+                ("100", "Cash", "cash_and_bank", "cash_equivalents", "Current"),
+                ("200", "Trade Payables", "trade_payables", "trade_payables", "Current"),
+                ("300", "Share Capital", "share_capital", "share_capital", None),
             ]:
                 mapping_ids.append(create_mapping(
                     db, entity_id=entity_id, profile_id=profile_id,
                     source_account_code=code, source_account_name=name,
                     economic_nature_code=classification,
+                    presentation_line=face_line, current_noncurrent=split,
                 ))
             approved_before = approved_mappings_for_statements(db, profile_id)
             self.assertEqual(approved_before, {})
