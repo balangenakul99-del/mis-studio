@@ -45,6 +45,7 @@ def build_report_frames(
         {"Metric": "Total assets", "Amount": _money(statements.total_assets)},
         {"Metric": "Total liabilities", "Amount": _money(statements.total_liabilities)},
         {"Metric": "Total equity", "Amount": _money(statements.total_equity)},
+        {"Metric": "Total equity including current-period result", "Amount": _money(statements.total_equity + statements.profit_or_loss)},
         {"Metric": "Revenue / total income", "Amount": _money(statements.total_income)},
         {"Metric": "Total expenses", "Amount": _money(statements.total_expenses)},
         {"Metric": "Profit / (loss)", "Amount": _money(statements.profit_or_loss)},
@@ -97,7 +98,10 @@ def export_excel(frames: dict[str, pd.DataFrame], *, entity: str, period: str, p
     output = BytesIO()
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
         for name, frame in frames.items():
-            (frame if not frame.empty else pd.DataFrame({"Information": ["No rows available"]})).to_excel(
+            export_frame = frame.copy()
+            for column in export_frame.columns:
+                export_frame[column] = export_frame[column].map(_money)
+            (export_frame if not export_frame.empty else pd.DataFrame({"Information": ["No rows available"]})).to_excel(
                 writer, sheet_name=name[:31], index=False, startrow=4
             )
         workbook = writer.book
