@@ -255,3 +255,38 @@ def build_face_rows(statements, division: str, comparative_statements=None):
             "Line Code": "total_" + label.casefold().replace(" ", "_").replace("/", "_"),
         })
     return rows, tuple(warnings)
+
+
+_CLASSIFICATION_LINE_CODES = {
+    "cash_and_bank": {"I": ("cash_equivalents", "bank_balances"), "II": ("cash_equivalents", "bank_balances"), "III": ("nbfc_cash", "nbfc_bank")},
+    "trade_receivables": {"I": ("noncurrent_trade_receivables", "trade_receivables"), "II": ("noncurrent_trade_receivables", "trade_receivables"), "III": ("nbfc_trade_receivables", "nbfc_other_receivables")},
+    "inventory": {"I": ("inventory",), "II": ("inventory",), "III": ("nbfc_inventory",)},
+    "property_plant_equipment": {"I": ("ppe",), "II": ("ppe",), "III": ("nbfc_ppe",)},
+    "intangible_assets": {"I": ("intangibles", "goodwill", "intangibles_development"), "II": ("intangibles", "goodwill", "intangibles_development"), "III": ("nbfc_intangibles", "nbfc_goodwill", "nbfc_intangibles_development")},
+    "investments": {"I": ("noncurrent_investments", "current_investments"), "II": ("noncurrent_investments", "current_investments"), "III": ("nbfc_investments",)},
+    "other_assets": {"I": ("other_noncurrent_assets", "other_financial_assets", "other_current_assets", "current_tax_assets", "deferred_tax_assets"), "II": ("other_noncurrent_assets", "other_financial_assets", "other_current_assets", "current_tax_assets", "deferred_tax_assets"), "III": ("nbfc_other_financial_assets", "nbfc_other_nonfinancial_assets", "nbfc_current_tax_assets", "nbfc_deferred_tax_assets", "nbfc_investment_property")},
+    "accumulated_depreciation": {"I": ("ppe", "intangibles"), "II": ("ppe", "intangibles"), "III": ("nbfc_ppe", "nbfc_intangibles")},
+    "trade_payables": {"I": ("trade_payables",), "II": ("trade_payables",), "III": ("nbfc_trade_payables",)},
+    "borrowings": {"I": ("long_borrowings", "short_borrowings"), "II": ("long_borrowings", "short_borrowings"), "III": ("nbfc_borrowings", "nbfc_debt_securities", "nbfc_deposits", "nbfc_subordinated_liabilities")},
+    "statutory_dues": {"I": ("other_current_liabilities", "short_provisions", "current_tax_liabilities"), "II": ("other_current_liabilities", "short_provisions", "current_tax_liabilities"), "III": ("nbfc_current_tax_liabilities", "nbfc_other_nonfinancial_liabilities", "nbfc_provisions")},
+    "provisions": {"I": ("long_provisions", "short_provisions"), "II": ("long_provisions", "short_provisions"), "III": ("nbfc_provisions",)},
+    "other_liabilities": {"I": ("other_noncurrent_liabilities", "other_current_liabilities", "other_financial_liabilities_noncurrent", "other_financial_liabilities_current"), "II": ("other_noncurrent_liabilities", "other_current_liabilities", "other_financial_liabilities_noncurrent", "other_financial_liabilities_current"), "III": ("nbfc_other_financial_liabilities", "nbfc_other_nonfinancial_liabilities")},
+    "share_capital": {"I": ("share_capital",), "II": ("share_capital",), "III": ("nbfc_share_capital",)},
+    "reserves_and_surplus": {"I": ("reserves",), "II": ("reserves",), "III": ("nbfc_other_equity",)},
+    "revenue_from_operations": {"I": ("revenue_operations",), "II": ("revenue_operations",), "III": ("nbfc_interest_income", "nbfc_fees_commission_income")},
+    "other_income": {"I": ("other_income",), "II": ("other_income",), "III": ("nbfc_dividend_income", "nbfc_net_gain_fair_value", "nbfc_other_income")},
+    "sales_returns": {"I": ("revenue_operations",), "II": ("revenue_operations",), "III": ("nbfc_other_income",)},
+    "cost_of_materials": {"I": ("cost_materials", "purchases_stock", "inventory_changes"), "II": ("cost_materials", "purchases_stock", "inventory_changes"), "III": ("nbfc_other_expenses",)},
+    "employee_benefits": {"I": ("employee_benefits",), "II": ("employee_benefits",), "III": ("nbfc_employee_benefits",)},
+    "finance_costs": {"I": ("finance_costs",), "II": ("finance_costs",), "III": ("nbfc_finance_costs",)},
+    "depreciation_amortisation": {"I": ("depreciation",), "II": ("depreciation",), "III": ("nbfc_depreciation",)},
+    "other_expenses": {"I": ("other_expenses",), "II": ("other_expenses",), "III": ("nbfc_other_expenses",)},
+    "income_tax_expense": {"I": ("tax_expense",), "II": ("tax_expense",), "III": ("nbfc_tax",)},
+}
+
+
+def lines_for_classification(division: str, classification_code: str) -> tuple[PresentationLine, ...]:
+    """Offer only plausible face lines for the selected economic-nature class."""
+    codes = _CLASSIFICATION_LINE_CODES.get(classification_code, {}).get(division, ())
+    available = {item.code: item for item in get_layout(division)}
+    return tuple(available[code] for code in codes if code in available)
