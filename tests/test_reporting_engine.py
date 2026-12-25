@@ -16,6 +16,7 @@ from mis.financial.schedule_iii import (
 )
 from mis.financial.statements import build_financial_statements, account_key
 from mis.financial.tb_normalizer import normalize_trial_balance
+from mis.financial.streamlit_mapping import _division
 
 
 def make_snapshot(schedule, amounts):
@@ -183,6 +184,13 @@ class ReportingEngineTests(unittest.TestCase):
         self.assertEqual(warnings_i, ())
         self.assertEqual(warnings_ii, ())
         self.assertIn("derived_tax_expense", ii_codes)
+
+
+    def test_streamlit_division_selection_does_not_confuse_prefixes(self):
+        self.assertEqual(_division("Schedule III — Division I"), "I")
+        self.assertEqual(_division("Schedule III — Division II"), "II")
+        self.assertEqual(_division("Schedule III — Division III"), "III")
+        self.assertIsNone(_division("Management MIS — not a statutory format"))
 
 
 if __name__ == "__main__":
