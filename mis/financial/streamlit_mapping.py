@@ -426,11 +426,18 @@ def render_mapping_review(
             st.caption("Rule-based observations only; movements are not automatically labelled favourable or adverse.")
         with tab_exc:
             exception_rows = [
-                {"Account": item.ledger_name, "Code": item.ledger_code or "",
+                {"Period": "Current", "Account": item.ledger_name, "Code": item.ledger_code or "",
                  "Source": f"{item.source_sheet}:{item.source_row}",
                  "Closing net": str(item.closing_net), "Reason": item.reason}
                 for item in statements.exceptions
             ]
+            if comparative is not None:
+                exception_rows.extend(
+                    {"Period": "Comparative", "Account": item.ledger_name, "Code": item.ledger_code or "",
+                     "Source": f"{item.source_sheet}:{item.source_row}",
+                     "Closing net": str(item.closing_net), "Reason": item.reason}
+                    for item in comparative.comparative.exceptions
+                )
             st.dataframe(pd.DataFrame(exception_rows), width="stretch", hide_index=True)
 
         frames = build_report_frames(
