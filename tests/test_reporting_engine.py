@@ -121,7 +121,7 @@ class ReportingEngineTests(unittest.TestCase):
             reporting_profile="Schedule III Division II", profile_confirmed=True,
         )
         rows, warnings = build_face_rows(comparative.current, "II", comparative)
-        result = next(x for x in rows if x["Line Code"] == "derived_current_result")
+        result = next(x for x in rows if x["Particulars"] == "Current-period profit / (loss) — presentation only")
         self.assertEqual(result["Current Period"], Decimal("200"))
         self.assertEqual(result["Previous Period"], Decimal("150"))
         self.assertEqual(warnings, ())
