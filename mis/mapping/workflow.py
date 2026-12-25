@@ -94,12 +94,12 @@ def approve_mapping(
         ).fetchone()
         if row is None:
             raise ValueError("Mapping does not exist.")
+        if row["mandatory_review"]:
+            raise ValueError("This classification is permanently excluded from ordinary approval.")
         if row["mapping_status"] not in {"Suggested", "Needs Review"}:
             raise ValueError("Only Suggested or Needs Review mappings can be approved.")
         if not row["economic_nature_code"]:
             raise ValueError("A classification must be selected before approval.")
-        if row["mandatory_review"]:
-            raise ValueError("This classification is permanently excluded from ordinary approval.")
         if not row["applicability_confirmed"]:
             raise ValueError("Reporting-profile applicability must be confirmed before approval.")
         before = {key: row[key] for key in (
