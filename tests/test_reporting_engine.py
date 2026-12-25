@@ -35,31 +35,31 @@ def make_snapshot(schedule, amounts):
 class ReportingEngineTests(unittest.TestCase):
     def setUp(self):
         self.current = make_snapshot("TB_Current", [
-            ("100", "Cash", 500, 0, 0, 0, 500, 0, "Current Assets"),
+            ("100", "Cash", 500, 0, 200, 0, 700, 0, "Current Assets"),
             ("110", "Inventory", 400, 0, 0, 0, 400, 0, "Current Assets"),
             ("120", "Trade Receivables", 600, 0, 0, 0, 600, 0, "Current Assets"),
             ("200", "Trade Payables", 0, 300, 0, 0, 0, 300, "Current Liabilities"),
             ("210", "Bank Loan", 0, 200, 0, 0, 0, 200, "Borrowings"),
-            ("300", "Share Capital", 0, 800, 0, 0, 0, 800, "Equity"),
+            ("300", "Share Capital", 0, 1000, 0, 0, 0, 1000, "Equity"),
             ("400", "Sales", 0, 0, 0, 1000, 0, 1000, "Income"),
-            ("500", "Materials", 400, 0, 0, 0, 400, 0, "Expenses"),
-            ("510", "Finance Costs", 50, 0, 0, 0, 50, 0, "Expenses"),
-            ("520", "Salary", 200, 0, 0, 0, 200, 0, "Expenses"),
-            ("530", "Other Expenses", 150, 0, 0, 0, 150, 0, "Expenses"),
+            ("500", "Materials", 0, 0, 400, 0, 400, 0, "Expenses"),
+            ("510", "Finance Costs", 0, 0, 50, 0, 50, 0, "Expenses"),
+            ("520", "Salary", 0, 0, 200, 0, 200, 0, "Expenses"),
+            ("530", "Other Expenses", 0, 0, 150, 0, 150, 0, "Expenses"),
             ("540", "Income Tax Expense", 0, 0, 0, 0, 0, 0, "Expenses"),
         ])
         self.prior = make_snapshot("TB_Comparative", [
-            ("100", "Cash", 450, 0, 0, 0, 450, 0, "Current Assets"),
+            ("100", "Cash", 300, 0, 150, 0, 450, 0, "Current Assets"),
             ("110", "Inventory", 400, 0, 0, 0, 400, 0, "Current Assets"),
             ("120", "Trade Receivables", 600, 0, 0, 0, 600, 0, "Current Assets"),
             ("200", "Trade Payables", 0, 300, 0, 0, 0, 300, "Current Liabilities"),
             ("210", "Bank Loan", 0, 200, 0, 0, 0, 200, "Borrowings"),
             ("300", "Share Capital", 0, 800, 0, 0, 0, 800, "Equity"),
             ("400", "Sales", 0, 0, 0, 900, 0, 900, "Income"),
-            ("500", "Materials", 375, 0, 0, 0, 375, 0, "Expenses"),
-            ("510", "Finance Costs", 50, 0, 0, 0, 50, 0, "Expenses"),
-            ("520", "Salary", 200, 0, 0, 0, 200, 0, "Expenses"),
-            ("530", "Other Expenses", 125, 0, 0, 0, 125, 0, "Expenses"),
+            ("500", "Materials", 0, 0, 375, 0, 375, 0, "Expenses"),
+            ("510", "Finance Costs", 0, 0, 50, 0, 50, 0, "Expenses"),
+            ("520", "Salary", 0, 0, 200, 0, 200, 0, "Expenses"),
+            ("530", "Other Expenses", 0, 0, 125, 0, 125, 0, "Expenses"),
             ("540", "Income Tax Expense", 0, 0, 0, 0, 0, 0, "Expenses"),
         ])
         self.mappings = {
@@ -133,9 +133,9 @@ class ReportingEngineTests(unittest.TestCase):
         )
         ratios = {x.code: x for x in analyse_ratios(comparative.current, comparative.comparative, self.mappings)}
         self.assertEqual(ratios["net_profit_margin"].current_value, Decimal("20"))
-        self.assertEqual(ratios["debt_equity"].current_value, Decimal("0.2"))
-        self.assertEqual(ratios["current_ratio"].current_value, Decimal("3"))
-        self.assertEqual(ratios["working_capital"].current_value, Decimal("1000"))
+        self.assertEqual(ratios["debt_equity"].current_value, Decimal("1") / Decimal("6"))
+        self.assertEqual(ratios["current_ratio"].current_value, Decimal("3.4"))
+        self.assertEqual(ratios["working_capital"].current_value, Decimal("1200"))
         self.assertEqual(ratios["interest_coverage"].current_value, Decimal("5"))
         incomplete_map = dict(self.mappings)
         incomplete_map.pop(account_key("100", "Cash"))
