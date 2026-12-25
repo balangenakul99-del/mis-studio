@@ -24,8 +24,9 @@ def generate_commentary(
         for line in comparative.lines:
             if line.comparative_amount == ZERO:
                 if line.current_amount != ZERO:
+                    split_label = f" ({line.current_noncurrent})" if line.current_noncurrent else ""
                     observations.append(
-                        f"{line.presentation_line}: current-period balance is {line.current_amount:,.2f}; "
+                        f"{line.presentation_line}{split_label}: current-period balance is {line.current_amount:,.2f}; "
                         "the comparative balance is nil. Check whether this is a new, reclassified or omitted item."
                     )
                 continue
