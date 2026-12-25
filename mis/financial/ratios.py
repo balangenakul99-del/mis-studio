@@ -48,7 +48,7 @@ def analyse_ratios(
     finance_costs = _sum_classification(current, approved_mappings, {"finance_costs"})
     tax_expense = _sum_classification(current, approved_mappings, {"income_tax_expense"})
     ebit = current.profit_or_loss + finance_costs + tax_expense
-    equity = current.total_equity
+    equity = current.total_equity + current.profit_or_loss
     current_split_complete = all(
         line.current_noncurrent in {"Current", "Non-current"}
         for line in current.balance_sheet
@@ -56,7 +56,7 @@ def analyse_ratios(
     )
     current_assets = sum(
         (line.amount for line in current.balance_sheet if line.current_noncurrent == "Current"
-         and CLASSIFICATION_BY_CODE[line.classification_code].statement_element == "ASSET"),
+         and CLASSIFICATION_BY_CODE[line.classification_code].statement_element in {"ASSET", "CONTRA_ASSET"}),
         ZERO,
     )
     current_liabilities = sum(
@@ -84,7 +84,7 @@ def analyse_ratios(
         )
 
     prior_assets = comparative.total_assets if comparative else None
-    prior_equity = comparative.total_equity if comparative else None
+    prior_equity = comparative.total_equity + comparative.profit_or_loss if comparative else None
     prior_borrowings = _sum_classification(comparative, approved_mappings, {"borrowings"}) if comparative else None
     prior_revenue = _sum_classification(comparative, approved_mappings, revenue_codes) if comparative else None
     prior_finance = _sum_classification(comparative, approved_mappings, {"finance_costs"}) if comparative else None
@@ -104,7 +104,7 @@ def analyse_ratios(
          "%", "Profit after tax ÷ revenue from operations × 100", "Higher margins indicate more profit retained per unit of operating revenue."),
         ("debt_equity", "Debt–equity ratio", _ratio(borrowings, equity) if current_complete else None,
          _ratio(prior_borrowings, prior_equity) if prior_complete and prior_equity is not None else None,
-         "x", "Classified borrowings ÷ total equity", "Measures classified borrowing relative to equity; excludes trade and other liabilities."),
+         "x", "Classified borrowings ÷ total equity including current-period result", "Measures classified borrowing relative to equity; excludes trade and other liabilities."),
         ("return_on_assets", "Return on assets", _ratio(current.profit_or_loss * HUNDRED, (current.total_assets + prior_assets) / 2) if current_complete and prior_complete and prior_assets is not None else None,
          None, "%", "Profit after tax ÷ average total assets × 100", "Requires both current and comparative total assets; average is used."),
         ("asset_turnover", "Asset turnover", _ratio(revenue, (current.total_assets + prior_assets) / 2) if current_complete and prior_complete and prior_assets is not None else None,
