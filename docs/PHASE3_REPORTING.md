@@ -61,7 +61,7 @@ The app provides:
 - Excel workbook with Summary, Balance Sheet, Profit and Loss, Comparatives, Ratios, Commentary, Exceptions and (where applicable) Schedule III Face sheets.
 - PDF report containing the same available reporting sections.
 
-Exports are marked **DRAFT — NOT FOR FILING OR SIGN-OFF**. Amounts are not converted between currencies; the selected currency is a display label. No automatic Schedule III rounding is applied; source precision is retained. The output does not generate a cash flow statement, statement of changes in equity, complete statutory notes, CARO disclosures, promoter shareholding disclosures, ageing schedules or the full set of 2021 Schedule III amendment disclosures. Those require additional source schedules and applicability checks.
+Exports are marked **DRAFT — NOT FOR FILING OR SIGN-OFF**. Amounts are not converted between currencies; the selected currency is a display label. No automatic Schedule III rounding is applied; source precision is retained. The output does not generate other comprehensive income (OCI) or total comprehensive income, a cash flow statement, statement of changes in equity, complete statutory notes, CARO disclosures, promoter shareholding disclosures, ageing schedules or the full set of 2021 Schedule III amendment disclosures. Those require additional source schedules and applicability checks.
 
 ## 6. Important scope and professional review
 
