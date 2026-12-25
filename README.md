@@ -10,7 +10,7 @@ A free-first, India-oriented management information system (MIS) reporting appli
 - Normalize numeric values and identify invalid amounts, blank account names, duplicate account names, missing note groupings and closing Trial Balance imbalance.
 - Download normalized CSV and an Excel review workbook.
 
-The application does not silently merge duplicate accounts, auto-balance a Trial Balance, or assign Schedule III classifications without review.
+The application does not silently merge duplicate accounts, auto-balance a Trial Balance, or approve account classifications without review.
 
 ## Run locally (Windows)
 
@@ -31,7 +31,8 @@ If the Python launcher does not have 3.12 installed, install a supported Python 
 - Never commit client Trial Balances, ledgers, credentials, API keys or generated client reports to GitHub.
 - The repository is intended to contain application code and synthetic examples only.
 - A Streamlit Community Cloud deployment processes uploaded files in a hosted environment. Do not use it for confidential client data until hosting, access, retention and security requirements have been assessed. Local execution is preferable for sensitive working papers.
-- The current MVP does not provide user authentication, encryption-at-rest, multi-user isolation, persistent storage or a formal retention/deletion workflow.
+- Mapping review uses a temporary SQLite database associated with the active Streamlit session. It is not permanent repository storage; use the in-app reset/delete control when finished.
+- The application still does not provide user authentication, encryption-at-rest, multi-user isolation or a formal infrastructure-level retention/deletion guarantee. A temporary directory is not a security boundary.
 
 ## Client workbook import preview (M2.4)
 
@@ -43,16 +44,16 @@ The Streamlit app includes a separate **Client Data Collection Workbook** workfl
 - review blocking errors and warnings;
 - inspect raw schedule rows and independently recomputed formula outputs.
 
-This workflow is read-only. It does not modify the uploaded workbook, persist client records, approve mappings, reconcile balances or generate final MIS reports. Client information remains in the running app session only; close the local app/session when finished. Do not use a public deployment for confidential client data.
+This workflow does not modify the uploaded workbook. Client information remains in the running app session. If the user opts into account mapping, approved mapping decisions are held in a temporary session database. Do not use a public deployment for confidential client data.
 
 ## Roadmap
 
 1. Import and normalization
 2. Validation and exception review
-3. **Financial MIS engine (active development)** — canonical account taxonomy, governed mapping, draft financial statements, ratios and period comparisons
-4. Report review and exports (Excel, Word, PowerPoint and PDF)
+3. **Financial MIS engine** — source-preserving TB normalisation, canonical account taxonomy, audited mapping approval, draft statements, Schedule III Division I/II/III face layouts, comparative statements, ratios, rule-based commentary, and Excel/PDF exports.
+4. Further reporting work — notes/disclosures, cash flow, statement of changes in equity, additional audit/MIS schedules, and Word/PowerPoint exports.
 
-Phase 3 scope and delivery order: `docs/PHASE3_FINANCIAL_MIS_PLAN.md`. The current implementation slice establishes the taxonomy and local SQLite mapping schema; it does not yet classify accounts or generate financial statements.
+Phase 3 scope and delivery order: `docs/PHASE3_FINANCIAL_MIS_PLAN.md`. Current implementation and limitations: `docs/PHASE3_REPORTING.md`.
 
 ## Important limitation
 
