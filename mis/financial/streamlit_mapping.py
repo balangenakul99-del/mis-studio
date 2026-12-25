@@ -106,7 +106,7 @@ def render_mapping_review(
             framework = st.selectbox("Accounting framework", FRAMEWORKS)
             presentation = st.selectbox("Presentation profile", PRESENTATIONS)
             profile_currency = st.selectbox(
-                "Presentation currency", ["INR", "USD", "EUR", "GBP", "Other"],
+                "Source / presentation currency (no conversion)", ["INR", "USD", "EUR", "GBP", "Other"],
                 index=["INR", "USD", "EUR", "GBP", "Other"].index(currency)
                 if currency in ["INR", "USD", "EUR", "GBP", "Other"] else 0,
             )
@@ -177,6 +177,7 @@ def render_mapping_review(
         f"Confirmed profile: {profile['entity']} · {profile['entity_type']} · "
         f"{profile['framework']} · {profile['presentation']} · {profile['currency']}"
     )
+    st.caption("Currency is a display label only. The app does not perform foreign-exchange conversion or automatic Schedule III rounding; source amounts and precision are retained.")
     if not st.session_state.get("mis_mapping_created"):
         st.subheader("2. Generate account mapping candidates")
         st.caption("Review every suggested economic nature. No Schedule III line is assigned automatically.")
