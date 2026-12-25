@@ -8,7 +8,7 @@ from pathlib import Path
 from mis.mapping.database import connect_database, initialize_database
 from mis.mapping.workflow import (
     approve_mapping, approved_mappings_for_statements, create_mapping,
-    list_mappings, reject_mapping,
+    list_mappings, reject_mapping, update_mapping_candidate,
 )
 
 
@@ -90,6 +90,38 @@ class MappingWorkflowTests(unittest.TestCase):
     def test_entity_and_profile_mismatch_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "does not belong"):
             create_mapping(self.db, entity_id=999, profile_id=self.profile_id, source_account_name="Cash")
+
+
+    def test_manual_reclassification_is_audited_before_approval(self):
+        mapping_id = self.create("Unclear ledger", None)
+        update_mapping_candidate(
+            self.db, mapping_id, economic_nature_code="other_assets",
+            reviewer="Reviewer C", reason="Reviewed ledger detail and supporting schedule.",
+        )
+        item = next(x for x in list_mappings(self.db, self.profile_id) if x["mapping_id"] == mapping_id)
+        self.assertEqual(item["economic_nature_code"], "other_assets")
+        self.assertEqual(item["mapping_status"], "Suggested")
+        with connect_database(self.db) as con:
+            event = con.execute(
+                "SELECT event_type, actor, before_json, after_json, reason FROM mapping_audit_events WHERE mapping_id=? ORDER BY event_id DESC LIMIT 1",
+                (mapping_id,),
+            ).fetchone()
+        self.assertEqual(event["event_type"], "CLASSIFICATION_CHANGED")
+        self.assertEqual(event["actor"], "Reviewer C")
+        self.assertIsNone(json.loads(event["before_json"])["economic_nature_code"])
+        self.assertEqual(json.loads(event["after_json"])["economic_nature_code"], "other_assets")
+        self.assertIn("supporting schedule", event["reason"])
+
+    def test_mandatory_review_classification_stays_blocked_after_reclassification(self):
+        mapping_id = self.create("Cash suspense", "cash_and_bank")
+        update_mapping_candidate(
+            self.db, mapping_id, economic_nature_code="suspense_unidentified",
+            reviewer="Reviewer C", reason="Unresolved suspense balance.",
+        )
+        item = next(x for x in list_mappings(self.db, self.profile_id) if x["mapping_id"] == mapping_id)
+        self.assertEqual(item["mapping_status"], "Blocked")
+        with self.assertRaisesRegex(ValueError, "permanently excluded"):
+            approve_mapping(self.db, mapping_id, reviewer="Reviewer C", approval_note="Reviewed.")
 
 
 if __name__ == "__main__":
