@@ -17,6 +17,7 @@ class ComparativeLine:
     presentation_line: str
     note_group: str | None
     sub_note_group: str | None
+    current_noncurrent: str | None
     current_amount: Decimal
     comparative_amount: Decimal
     variance: Decimal
@@ -33,7 +34,7 @@ class ComparativeStatements:
 def _line_key(line: StatementLine) -> tuple:
     return (
         line.statement, line.classification_code, line.presentation_line,
-        line.note_group, line.sub_note_group,
+        line.note_group, line.sub_note_group, line.current_noncurrent,
     )
 
 
@@ -74,7 +75,7 @@ def build_comparative_statements(
         variance = current_amount - prior_amount
         pct = (variance / abs(prior_amount) * Decimal("100")) if prior_amount else None
         result.append(ComparativeLine(
-            key[0], key[1], key[2], key[3], key[4],
+            key[0], key[1], key[2], key[3], key[4], key[5],
             current_amount, prior_amount, variance, pct,
         ))
     return ComparativeStatements(current, comparative, tuple(result))
