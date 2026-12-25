@@ -156,6 +156,8 @@ class ReportingEngineTests(unittest.TestCase):
         commentary = generate_commentary(comparative, ratios)
         self.assertTrue(commentary)
         frames = build_report_frames(comparative.current, comparative=comparative, ratios=ratios, commentary=commentary)
+        face_rows, _ = build_face_rows(comparative.current, "II", comparative)
+        frames["Schedule III Face"] = __import__("pandas").DataFrame(face_rows)
         excel = export_excel(frames, entity="Synthetic & Co", period="FY 2026-27", profile="Schedule III Division II")
         pdf = export_pdf(frames, entity="Synthetic & Co", period="FY 2026-27", profile="Schedule III Division II")
         self.assertTrue(excel.startswith(b"PK"))
