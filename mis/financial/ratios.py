@@ -94,30 +94,32 @@ def analyse_ratios(
         item.get("economic_nature_code") == "income_tax_expense"
         for item in approved_mappings.values()
     )
+    current_complete = not current.exceptions
+    prior_complete = bool(comparative) and not comparative.exceptions
 
 
     rows = [
-        ("net_profit_margin", "Net profit margin", _ratio(current.profit_or_loss * HUNDRED, revenue),
-         _ratio(comparative.profit_or_loss * HUNDRED, prior_revenue) if comparative and prior_revenue is not None else None,
+        ("net_profit_margin", "Net profit margin", _ratio(current.profit_or_loss * HUNDRED, revenue) if current_complete else None,
+         _ratio(comparative.profit_or_loss * HUNDRED, prior_revenue) if prior_complete and prior_revenue is not None else None,
          "%", "Profit after tax ÷ revenue from operations × 100", "Higher margins indicate more profit retained per unit of operating revenue."),
-        ("debt_equity", "Debt–equity ratio", _ratio(borrowings, equity),
-         _ratio(prior_borrowings, prior_equity) if comparative and prior_equity is not None else None,
+        ("debt_equity", "Debt–equity ratio", _ratio(borrowings, equity) if current_complete else None,
+         _ratio(prior_borrowings, prior_equity) if prior_complete and prior_equity is not None else None,
          "x", "Classified borrowings ÷ total equity", "Measures classified borrowing relative to equity; excludes trade and other liabilities."),
-        ("return_on_assets", "Return on assets", _ratio(current.profit_or_loss * HUNDRED, (current.total_assets + prior_assets) / 2) if prior_assets is not None else None,
+        ("return_on_assets", "Return on assets", _ratio(current.profit_or_loss * HUNDRED, (current.total_assets + prior_assets) / 2) if current_complete and prior_complete and prior_assets is not None else None,
          None, "%", "Profit after tax ÷ average total assets × 100", "Requires both current and comparative total assets; average is used."),
-        ("asset_turnover", "Asset turnover", _ratio(revenue, (current.total_assets + prior_assets) / 2) if prior_assets is not None else None,
+        ("asset_turnover", "Asset turnover", _ratio(revenue, (current.total_assets + prior_assets) / 2) if current_complete and prior_complete and prior_assets is not None else None,
          None, "x", "Revenue from operations ÷ average total assets", "Measures revenue generated per unit of average assets."),
-        ("interest_coverage", "Interest coverage", _ratio(ebit, finance_costs) if tax_expense_mapped else None,
-         _ratio(prior_ebit, prior_finance) if comparative and prior_finance is not None and tax_expense_mapped else None,
+        ("interest_coverage", "Interest coverage", _ratio(ebit, finance_costs) if current_complete and tax_expense_mapped else None,
+         _ratio(prior_ebit, prior_finance) if prior_complete and prior_finance is not None and tax_expense_mapped else None,
          "x", "(Profit after tax + finance costs + classified income-tax expense) ÷ finance costs", "Available only when income-tax expense is separately mapped; verify tax and finance-cost completeness."),
-        ("current_ratio", "Current ratio", _ratio(current_assets, current_liabilities) if current_split_complete else None,
-         _ratio(prior_current_assets, prior_current_liabilities) if prior_split_complete else None,
+        ("current_ratio", "Current ratio", _ratio(current_assets, current_liabilities) if current_complete and current_split_complete else None,
+         _ratio(prior_current_assets, prior_current_liabilities) if prior_complete and prior_split_complete else None,
          "x", "Mapped current assets ÷ mapped current liabilities", "Available only when every balance-sheet line has a reviewed current/non-current split."),
-        ("working_capital", "Net working capital", current_assets - current_liabilities if current_split_complete else None,
-         prior_current_assets - prior_current_liabilities if prior_split_complete else None,
+        ("working_capital", "Net working capital", current_assets - current_liabilities if current_complete and current_split_complete else None,
+         prior_current_assets - prior_current_liabilities if prior_complete and prior_split_complete else None,
          "currency", "Mapped current assets − mapped current liabilities", "Requires reviewed current/non-current classification."),
-        ("expense_to_revenue", "Total expenses to revenue", _ratio(current.total_expenses * HUNDRED, revenue),
-         _ratio(comparative.total_expenses * HUNDRED, prior_revenue) if comparative and prior_revenue is not None else None,
+        ("expense_to_revenue", "Total expenses to revenue", _ratio(current.total_expenses * HUNDRED, revenue) if current_complete else None,
+         _ratio(comparative.total_expenses * HUNDRED, prior_revenue) if prior_complete and prior_revenue is not None else None,
          "%", "Total classified expenses ÷ revenue from operations × 100", "Includes all mapped expense classes; compare only on a consistent basis."),
     ]
     output = []
