@@ -111,9 +111,9 @@ def approve_mapping(
             raise ValueError("Reporting-profile applicability must be confirmed before approval.")
         profile_name = str(row["presentation_profile"] or "").upper()
         if "SCHEDULE III" in profile_name or "SCHEDULE_III" in profile_name:
-            division = "I" if "DIVISION I" in profile_name or "DIVISION_I" in profile_name else (
+            division = "III" if "DIVISION III" in profile_name or "DIVISION_III" in profile_name else (
                 "II" if "DIVISION II" in profile_name or "DIVISION_II" in profile_name else (
-                    "III" if "DIVISION III" in profile_name or "DIVISION_III" in profile_name else None
+                    "I" if "DIVISION I" in profile_name or "DIVISION_I" in profile_name else None
                 )
             )
             if division is None or not row["presentation_line"]:
