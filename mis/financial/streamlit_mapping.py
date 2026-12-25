@@ -280,7 +280,7 @@ def render_mapping_review(
                 "Schedule III face line", line_codes,
                 index=line_codes.index(current_line) if current_line in line_codes else 0,
                 format_func=lambda code: "— Select after reviewing nature —" if not code else line_labels[code],
-                key=f"mis_line_{item['mapping_id']}",
+                key=f"mis_line_{item['mapping_id']}_{chosen or 'none'}",
             )
             selected_layout_line = line_by_code(division, selected_line) if selected_line else None
             current_noncurrent = selected_layout_line.current_noncurrent if selected_layout_line else None
@@ -290,7 +290,7 @@ def render_mapping_review(
             selected_line = st.text_input(
                 "Management MIS presentation line",
                 value=item["presentation_line"] or "",
-                key=f"mis_line_{item['mapping_id']}",
+                key=f"mis_line_{item['mapping_id']}_{chosen or 'none'}",
             )
             current_noncurrent = None
         note_group = st.text_input("Note group", value=item["note_group"] or "", key=f"mis_note_{item['mapping_id']}")
