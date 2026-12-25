@@ -28,11 +28,11 @@ class FinancialStatementWorkflowTests(unittest.TestCase):
 
             source_rows = [
                 {"source_sheet": "TB_Current", "source_row": 7, "values": {
-                    "Ledger Code": "100", "Ledger Name": "Cash", "Closing Debit": "1500", "Closing Credit": "0"}},
+                    "Ledger Code": "100", "Ledger Name": "Cash", "Opening Debit": "1500", "Opening Credit": "0", "Period Debit": "0", "Period Credit": "0", "Closing Debit": "1500", "Closing Credit": "0"}},
                 {"source_sheet": "TB_Current", "source_row": 8, "values": {
-                    "Ledger Code": "200", "Ledger Name": "Trade Payables", "Closing Debit": "0", "Closing Credit": "500"}},
+                    "Ledger Code": "200", "Ledger Name": "Trade Payables", "Opening Debit": "0", "Opening Credit": "500", "Period Debit": "0", "Period Credit": "0", "Closing Debit": "0", "Closing Credit": "500"}},
                 {"source_sheet": "TB_Current", "source_row": 9, "values": {
-                    "Ledger Code": "300", "Ledger Name": "Share Capital", "Closing Debit": "0", "Closing Credit": "1000"}},
+                    "Ledger Code": "300", "Ledger Name": "Share Capital", "Opening Debit": "0", "Opening Credit": "1000", "Period Debit": "0", "Period Credit": "0", "Closing Debit": "0", "Closing Credit": "1000"}},
             ]
             snapshot = normalize_trial_balance(source_rows)
             mapping_ids = []
