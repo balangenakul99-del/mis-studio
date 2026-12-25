@@ -32,8 +32,9 @@ def generate_commentary(
             pct = line.variance_percent
             if pct is not None and abs(pct) >= Decimal("10"):
                 direction = "increased" if line.variance > ZERO else "decreased"
+                split_label = f" ({line.current_noncurrent})" if line.current_noncurrent else ""
                 observations.append(
-                    f"{line.presentation_line}: {direction} by {abs(pct):,.1f}% "
+                    f"{line.presentation_line}{split_label}: {direction} by {abs(pct):,.1f}% "
                     f"({line.comparative_amount:,.2f} to {line.current_amount:,.2f}). "
                     "Review the underlying ledger and supporting schedule for the reason."
                 )
