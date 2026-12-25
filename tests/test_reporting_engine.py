@@ -157,7 +157,7 @@ class ReportingEngineTests(unittest.TestCase):
         self.assertTrue(commentary)
         frames = build_report_frames(comparative.current, comparative=comparative, ratios=ratios, commentary=commentary)
         excel = export_excel(frames, entity="Synthetic & Co", period="FY 2026-27", profile="Schedule III Division II")
-        pdf = export_pdf(frames, entity="Synthetic Co", period="FY 2026-27", profile="Schedule III Division II")
+        pdf = export_pdf(frames, entity="Synthetic & Co", period="FY 2026-27", profile="Schedule III Division II")
         self.assertTrue(excel.startswith(b"PK"))
         self.assertTrue(pdf.startswith(b"%PDF"))
         self.assertIn("Comparatives", frames)
