@@ -17,8 +17,8 @@ from tools.generate_client_workbook import generate as generate_client_workbook
 st.set_page_config(page_title="MIS Studio", page_icon="📊", layout="wide")
 
 st.title("MIS Studio")
-st.caption("Professional management reporting · Trial Balance import and review")
-st.info("MVP · Import and validation only. No figures are automatically corrected and no statutory conclusions are generated.")
+st.caption("Professional management reporting · Client workbook validation and Trial Balance integrity review")
+st.info("Phase 3.1 · Trial Balance normalisation is integrated with the client workbook importer. No figures are automatically corrected, account mappings are not approved, and no statutory conclusions are generated.")
 
 st.header("Client Data Collection Workbook")
 st.caption("Read-only validation and preview of MIS_CLIENT_INPUT_V1 workbooks. The uploaded workbook is not modified and no client data is saved.")
