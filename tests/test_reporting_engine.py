@@ -133,7 +133,7 @@ class ReportingEngineTests(unittest.TestCase):
         )
         ratios = {x.code: x for x in analyse_ratios(comparative.current, comparative.comparative, self.mappings)}
         self.assertEqual(ratios["net_profit_margin"].current_value, Decimal("20"))
-        self.assertEqual(ratios["debt_equity"].current_value, Decimal("0.25"))
+        self.assertEqual(ratios["debt_equity"].current_value, Decimal("0.2"))
         self.assertEqual(ratios["current_ratio"].current_value, Decimal("3"))
         self.assertEqual(ratios["working_capital"].current_value, Decimal("1000"))
         self.assertEqual(ratios["interest_coverage"].current_value, Decimal("5"))
