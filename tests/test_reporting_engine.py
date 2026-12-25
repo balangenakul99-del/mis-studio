@@ -46,6 +46,7 @@ class ReportingEngineTests(unittest.TestCase):
             ("510", "Finance Costs", 50, 0, 0, 0, 50, 0, "Expenses"),
             ("520", "Salary", 200, 0, 0, 0, 200, 0, "Expenses"),
             ("530", "Other Expenses", 150, 0, 0, 0, 150, 0, "Expenses"),
+            ("540", "Income Tax Expense", 0, 0, 0, 0, 0, 0, "Expenses"),
         ])
         self.prior = make_snapshot("TB_Comparative", [
             ("100", "Cash", 450, 0, 0, 0, 450, 0, "Current Assets"),
@@ -59,6 +60,7 @@ class ReportingEngineTests(unittest.TestCase):
             ("510", "Finance Costs", 50, 0, 0, 0, 50, 0, "Expenses"),
             ("520", "Salary", 200, 0, 0, 0, 200, 0, "Expenses"),
             ("530", "Other Expenses", 125, 0, 0, 0, 125, 0, "Expenses"),
+            ("540", "Income Tax Expense", 0, 0, 0, 0, 0, 0, "Expenses"),
         ])
         self.mappings = {
             account_key("100", "Cash"): {"mapping_status": "Approved", "economic_nature_code": "cash_and_bank", "presentation_line": "cash_equivalents", "current_noncurrent": "Current"},
@@ -72,6 +74,7 @@ class ReportingEngineTests(unittest.TestCase):
             account_key("510", "Finance Costs"): {"mapping_status": "Approved", "economic_nature_code": "finance_costs", "presentation_line": "finance_costs"},
             account_key("520", "Salary"): {"mapping_status": "Approved", "economic_nature_code": "employee_benefits", "presentation_line": "employee_benefits"},
             account_key("530", "Other Expenses"): {"mapping_status": "Approved", "economic_nature_code": "other_expenses", "presentation_line": "other_expenses"},
+            account_key("540", "Income Tax Expense"): {"mapping_status": "Approved", "economic_nature_code": "income_tax_expense", "presentation_line": "tax_expense"},
         }
 
     def test_both_periods_are_ready_and_balance(self):
