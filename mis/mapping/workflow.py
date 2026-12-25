@@ -55,8 +55,9 @@ def create_mapping(
         mapping_id = connection.execute(
             """INSERT INTO account_mappings
                (account_id, profile_id, economic_nature_code, statement_element,
-                mapping_status, confidence_score, suggestion_method, rule_id, rationale)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                mapping_status, confidence_score, suggestion_method, rule_id, rationale,
+                presentation_line, note_group, sub_note_group, current_noncurrent)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (account_id, profile_id, economic_nature_code,
              classification.statement_element if classification else None,
              mapping_status, confidence_score, suggestion_method, rule_id, rationale,
