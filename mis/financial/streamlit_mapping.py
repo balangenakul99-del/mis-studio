@@ -413,6 +413,7 @@ def render_mapping_review(
             if comparative:
                 st.dataframe(pd.DataFrame([
                     {"Statement": line.statement, "Particulars": line.presentation_line,
+                     "Current / Non-current": line.current_noncurrent or "",
                      "Current": str(line.current_amount), "Previous": str(line.comparative_amount),
                      "Variance": str(line.variance),
                      "Variance %": str(line.variance_percent) if line.variance_percent is not None else "—"}
