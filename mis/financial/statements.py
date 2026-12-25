@@ -137,8 +137,14 @@ def build_financial_statements(
     income = element_total(pnl, {"INCOME", "CONTRA_INCOME"})
     expenses = element_total(pnl, {"EXPENSE"})
     profit = income - expenses
-    difference = assets - liabilities - equity
-    final_ready = not exceptions and snapshot.status == "ready"
+    # Current-period profit/loss is part of closing equity even when the TB
+    # has not posted a year-end transfer to reserves.
+    difference = assets - liabilities - equity - profit
+    final_ready = (
+        not exceptions
+        and snapshot.status == "ready"
+        and abs(difference) <= Decimal("0.01")
+    )
     return FinancialStatements(
         STATEMENT_VERSION, reporting_profile, profile_confirmed, tuple(bs), tuple(pnl),
         tuple(exceptions), assets, liabilities, equity, income, expenses, profit,
