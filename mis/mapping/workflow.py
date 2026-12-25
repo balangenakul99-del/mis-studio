@@ -67,6 +67,8 @@ def create_mapping(
             "account_id": account_id, "profile_id": profile_id,
             "economic_nature_code": economic_nature_code,
             "mapping_status": mapping_status, "confidence_score": confidence_score,
+            "presentation_line": presentation_line, "note_group": note_group,
+            "sub_note_group": sub_note_group, "current_noncurrent": current_noncurrent,
         }
         connection.execute(
             """INSERT INTO mapping_audit_events
@@ -131,7 +133,7 @@ def approve_mapping(
                     raise ValueError("A matching current/non-current classification is required for this Schedule III line.")
         before = {key: row[key] for key in (
             "mapping_status", "economic_nature_code", "statement_element",
-            "presentation_line", "note_group", "sub_note_group",
+            "presentation_line", "note_group", "sub_note_group", "current_noncurrent",
         )}
         connection.execute(
             """UPDATE account_mappings
