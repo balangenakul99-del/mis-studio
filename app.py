@@ -11,6 +11,7 @@ import streamlit as st
 
 from mis.importer.client_workbook import import_client_workbook
 from mis.financial.client_workbook import normalize_client_workbook_trial_balances
+from mis.financial.streamlit_mapping import render_mapping_review
 from tools.generate_client_workbook import generate as generate_client_workbook
 
 
@@ -250,7 +251,13 @@ if client_result is not None:
             st.success("Current-period Trial Balance passed the normaliser controls. Account mapping and financial statement approval are still separate steps.")
         if tb_snapshots.comparative is None:
             st.info("No comparative Trial Balance rows were supplied; no comparative snapshot has been inferred.")
-    st.warning("Preview only: this milestone does not persist, approve, classify or reconcile client data. No records are written to a database.")
+        render_mapping_review(
+            tb_snapshots.current,
+            entity_name=str(client_result.entity_profile.get("Entity name") or ""),
+            currency=str(client_result.entity_profile.get("Currency") or "INR"),
+            period=str(client_result.entity_profile.get("Financial year") or ""),
+        )
+    st.warning("Client workbook uploads and mapping review are processed in the active Streamlit session. Mapping data is held in a temporary session folder, not a permanent application database. Use Reset and delete session mapping data before ending a shared session.")
 
 st.divider()
 st.header("Trial Balance — standalone MVP")
