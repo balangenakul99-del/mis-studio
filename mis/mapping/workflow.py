@@ -91,7 +91,8 @@ def approve_mapping(
         raise ValueError("An approval note explaining the review is required.")
     with connect_database(database_path) as connection:
         row = connection.execute(
-            """SELECT m.*, c.mandatory_review, p.applicability_confirmed
+            """SELECT m.*, c.mandatory_review, c.statement_element AS classification_element,
+                      p.applicability_confirmed, p.presentation_profile
                FROM account_mappings m
                LEFT JOIN canonical_classifications c ON c.code=m.economic_nature_code
                JOIN reporting_profiles p ON p.profile_id=m.profile_id
@@ -108,6 +109,26 @@ def approve_mapping(
             raise ValueError("A classification must be selected before approval.")
         if not row["applicability_confirmed"]:
             raise ValueError("Reporting-profile applicability must be confirmed before approval.")
+        profile_name = str(row["presentation_profile"] or "").upper()
+        if "SCHEDULE III" in profile_name or "SCHEDULE_III" in profile_name:
+            division = "I" if "DIVISION I" in profile_name or "DIVISION_I" in profile_name else (
+                "II" if "DIVISION II" in profile_name or "DIVISION_II" in profile_name else (
+                    "III" if "DIVISION III" in profile_name or "DIVISION_III" in profile_name else None
+                )
+            )
+            if division is None or not row["presentation_line"]:
+                raise ValueError("A valid Schedule III presentation line must be selected before approval.")
+            from mis.financial.schedule_iii import line_by_code
+            presentation = line_by_code(division, row["presentation_line"])
+            if presentation is None:
+                raise ValueError("The selected presentation line does not belong to the confirmed Schedule III division.")
+            expected_element = row["classification_element"]
+            expected_element = {"CONTRA_ASSET": "ASSET", "CONTRA_INCOME": "INCOME"}.get(expected_element, expected_element)
+            if presentation.element != expected_element:
+                raise ValueError("The selected Schedule III line is inconsistent with the economic-nature classification.")
+            if division in {"I", "II"} and expected_element in {"ASSET", "LIABILITY"}:
+                if row["current_noncurrent"] != presentation.current_noncurrent or not row["current_noncurrent"]:
+                    raise ValueError("A matching current/non-current classification is required for this Schedule III line.")
         before = {key: row[key] for key in (
             "mapping_status", "economic_nature_code", "statement_element",
             "presentation_line", "note_group", "sub_note_group",
