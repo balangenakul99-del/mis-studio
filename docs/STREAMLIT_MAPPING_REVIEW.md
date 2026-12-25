@@ -4,11 +4,12 @@
 
 1. Upload and validate the v1.3 client workbook.
 2. The current-period Trial Balance must pass the normaliser with status **Ready**. Review or incomplete snapshots cannot enter mapping.
-3. Confirm the accounting framework, presentation profile, currency, financial-year start, entity name and reviewer. The app does not infer Schedule III division or framework from the workbook.
+3. Confirm entity type, accounting framework, presentation profile, currency label, financial-year start, entity name and reviewer. Division I is paired with the Accounting Standards framework; Division II with Ind AS; Division III requires an Ind AS NBFC. The app does not infer applicability from the workbook.
 4. Review the deterministic suggestion for every ledger. Select a classification or leave it unclassified for manual follow-up. Suspense, migration, rounding and unidentified balances remain blocked.
-5. Create candidates, then save classification changes with a reviewer identity and substantive reason. These changes are written to the mapping audit trail.
+5. For Schedule III, select a face line and current/non-current status where applicable, plus note grouping. Save classification changes with a reviewer identity and substantive reason. These changes are written to the mapping audit trail.
 6. Approve each mapping individually with reviewer identity and a review note. Only approved mappings feed the draft Balance Sheet and Statement of Profit and Loss.
-7. Inspect all exceptions and the Balance Sheet difference. No balancing plug is inserted.
+7. Upload the immediately preceding-period TB for comparatives. If no comparative is provided, the Schedule III exception for first financial statements after incorporation must be explicitly confirmed.
+8. Inspect exceptions, Schedule III face lines, ratios, commentary and the Balance Sheet difference. No balancing plug is inserted.
 
 ## Data handling
 
@@ -21,8 +22,9 @@
 ## Current limitations
 
 - This is a draft classification and statement preview, not a statutory financial statement generator or audit conclusion.
-- Framework/presentation selection is explicit, but profile-specific Schedule III note disclosures, current/non-current classification, supplementary schedules and statutory validation are not yet implemented.
-- Classification suggestions are deterministic hints only. Reviewers remain responsible for checking ledgers, supporting schedules, agreements and underlying evidence.
-- Comparative financial statement generation is not yet included in this UI.
-- Account-level note groups and sub-note groups are not yet editable in this UI.
+- The Schedule III face layouts cover the major face lines only; full note disclosures, statement of changes in equity, cash flow, CARO and all statutory/regulatory disclosure requirements are not automated.
+- Amounts are not currency-converted or Schedule III-rounded; the selected currency is a display label and source precision is retained.
+- Comparative reporting requires a Ready immediately preceding-period TB and uses the same approved mapping profile.
+- Ratios are limited to the defined formulas in `docs/PHASE3_REPORTING.md`; unsupported ratios are marked unavailable.
+- Analytical commentary is threshold-based and does not infer causes or favourable/adverse outcomes.
 - No automatic journal, reclassification, or balancing entry is posted.
