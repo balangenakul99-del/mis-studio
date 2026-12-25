@@ -23,7 +23,8 @@ def _money(value):
 def _line_rows(lines):
     return [
         {
-            "Particulars": line.presentation_line,
+            "Particulars": line.label,
+            "Presentation Line": line.presentation_line,
             "Note Group": line.note_group or "",
             "Sub-note Group": line.sub_note_group or "",
             "Current / Non-current": line.current_noncurrent or "",
@@ -56,7 +57,8 @@ def build_report_frames(
     profit_loss = pd.DataFrame(_line_rows(statements.profit_and_loss))
     comparative_frame = pd.DataFrame([
         {
-            "Statement": line.statement, "Particulars": line.presentation_line,
+            "Statement": line.statement, "Economic Nature": line.classification_code,
+            "Presentation Line": line.presentation_line,
             "Note Group": line.note_group or "", "Sub-note Group": line.sub_note_group or "",
             "Current / Non-current": line.current_noncurrent or "",
             "Current Period": _money(line.current_amount),
