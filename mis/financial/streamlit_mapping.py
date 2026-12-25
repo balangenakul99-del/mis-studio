@@ -1,7 +1,6 @@
 """Session-scoped Streamlit interface for governed account mapping and draft statements."""
 from __future__ import annotations
 
-from decimal import Decimal
 from pathlib import Path
 import tempfile
 
@@ -200,7 +199,7 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
                 f"{labels.get(item['economic_nature_code'], 'Unclassified')} · "
                 f"Rule: {item['rule_id'] or 'Manual'}"
             )
-            if item["mapping_status"] in {"Suggested", "Needs Review"}:
+            if item["mapping_status"] in {"Suggested", "Needs Review", "Blocked"}:
                 current = item["economic_nature_code"] or ""
                 options = _classification_options()
                 chosen = st.selectbox(
