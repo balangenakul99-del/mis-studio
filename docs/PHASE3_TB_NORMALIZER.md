@@ -1,4 +1,4 @@
-# Phase 3.1 — Trial Balance Normaliser
+# Phase 3.1 — Trial Balance Normaliser and Workbook Integration
 
 Status: Implemented on `feature/phase3-financial-mis-engine`
 Default tolerance: INR 0.01
@@ -6,9 +6,13 @@ Blank amount policy: blank debit/credit cells are zero for arithmetic; source va
 
 ## Purpose
 
-The normaliser is a pure Python domain layer between the v1.3 client workbook importer and future account mapping / statement generation. It does not change the workbook, importer, Streamlit UI, source records, or database.
+The normaliser is a source-preserving Python domain layer between the v1.3 client workbook importer and future account mapping / statement generation. The application adapter connects the importer's current and comparative Trial Balance schedules to independent snapshots, and the Streamlit client-workbook flow displays their integrity controls and row-level findings.
 
-## Public API
+It does not change the uploaded workbook, approve account mappings, persist client data, create journals, balance the Trial Balance or infer statutory conclusions.
+
+## Public APIs
+
+Direct normalisation:
 
 ```python
 from mis.financial import normalize_trial_balance
@@ -20,7 +24,29 @@ snapshot = normalize_trial_balance(
 )
 ```
 
-For a comparative snapshot, pass `TB_Comparative` records and `schedule_name="TB_Comparative"`.
+Client-workbook integration:
+
+```python
+from mis.financial import normalize_client_workbook_trial_balances
+
+snapshots = normalize_client_workbook_trial_balances(import_result)
+current = snapshots.current
+comparative = snapshots.comparative
+```
+
+The adapter returns separate current and comparative snapshots. It does not invent a comparative period when no comparative rows are supplied. The Streamlit client-workbook screen invokes this adapter only after the importer reports that the workbook is structurally and typographically ready.
+
+## Streamlit behaviour
+
+After a successful client-workbook validation, the application displays for each available Trial Balance snapshot:
+
+- Normaliser status, valid ledger row count and excluded row count.
+- Opening, period and closing debit/credit totals, net debit difference and balanced-within-tolerance indicator.
+- Source workbook SHA-256 and source sheet / Excel row provenance.
+- Normaliser findings, including malformed amounts, missing ledger names, duplicates, negative amounts, row roll-forward differences and unbalanced controls.
+- Normalised ledger rows with source values and calculated opening/period/closing nets.
+
+A structurally invalid client workbook is blocked from financial normalisation. An incomplete current-period snapshot blocks downstream mapping and statement generation. A review snapshot remains review-only; it is not an approved Trial Balance. A missing comparative snapshot is shown as unavailable rather than inferred.
 
 ## Amount semantics
 
@@ -71,9 +97,11 @@ Duplicate accounts are never merged. Invalid or missing-name rows are excluded f
 
 Each normalised row retains source sheet, source row, source values, ledger code/name, and source group labels. The snapshot can retain the source workbook SHA-256 supplied by the importer. The normaliser does not infer currency, accounting framework, legal entity type or presentation profile.
 
-## Tests
+## Automated tests
 
-`tests/test_tb_normalizer.py` covers balanced control totals, blank-as-zero with source preservation, explicit zero, row roll-forward mismatch, balanced grand totals hiding row errors, malformed amounts, negative values, duplicate accounts, missing names, empty TB, provenance, comparative snapshots, no profile inference and invalid tolerance.
+- `tests/test_tb_normalizer.py` covers arithmetic, blank-versus-zero preservation, invalid values, negative values, duplicate accounts, missing names, empty TB, provenance, comparative snapshots and tolerance.
+- `tests/test_client_workbook_tb_integration.py` covers separate current/comparative snapshots, source provenance, source hash preservation and the absence of an invented comparative snapshot.
+- The GitHub Actions `Python tests` workflow compiles the project, runs the full unittest suite, generates the v1.3 workbook and runs workbook QA.
 
 ## Deliberate non-goals
 
@@ -81,11 +109,4 @@ Each normalised row retains source sheet, source row, source values, ledger code
 - No financial statement generation.
 - No automatic balancing, journal creation or value correction.
 - No database persistence or client-data upload.
-- No Streamlit UI integration in this slice.
-
-Run the complete project suite from the repository root:
-
-```powershell
-python -m compileall -q mis tools tests app.py
-python -m unittest discover -s tests -v
-```
+- No inference of missing comparative data, currency, accounting framework or reporting profile.
