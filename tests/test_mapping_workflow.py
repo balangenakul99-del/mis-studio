@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from mis.mapping.database import connect_database, initialize_database
+from mis.mapping.workflow import (
+    approve_mapping, approved_mappings_for_statements, create_mapping,
+    list_mappings, reject_mapping,
+)
+
+
+class MappingWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db = Path(self.temp.name) / "mapping.db"
+        initialize_database(self.db)
+        with connect_database(self.db) as con:
+            self.entity_id = con.execute(
+                "INSERT INTO entities(legal_name, entity_type) VALUES ('Synthetic Co', 'Company')"
+            ).lastrowid
+            self.profile_id = con.execute(
+                """INSERT INTO reporting_profiles
+                   (entity_id, accounting_framework, presentation_profile, applicability_confirmed)
+                   VALUES (?, 'Ind AS', 'SCHEDULE_III_DIVISION_II', 1)""",
+                (self.entity_id,),
+            ).lastrowid
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def create(self, name="Cash", code="cash_and_bank", status="Suggested"):
+        return create_mapping(
+            self.db, entity_id=self.entity_id, profile_id=self.profile_id,
+            source_account_name=name, source_account_code="100",
+            economic_nature_code=code, mapping_status=status,
+            confidence_score=0.98, suggestion_method="exact",
+            rule_id="exact.normalized_name", rationale="Deterministic suggestion.",
+        )
+
+    def test_creation_never_allows_direct_approval(self):
+        with self.assertRaises(ValueError):
+            self.create(status="Approved")
+
+    def test_approval_requires_reviewer_and_reason(self):
+        mapping_id = self.create()
+        with self.assertRaises(ValueError):
+            approve_mapping(self.db, mapping_id, reviewer="Reviewer", approval_note="")
+        approve_mapping(self.db, mapping_id, reviewer="Reviewer A", approval_note="Checked ledger nature and supporting ledger.")
+        item = list_mappings(self.db, self.profile_id)[0]
+        self.assertEqual(item["mapping_status"], "Approved")
+        self.assertEqual(item["reviewer"], "Reviewer A")
+
+    def test_approval_requires_confirmed_reporting_profile(self):
+        mapping_id = self.create()
+        with connect_database(self.db) as con:
+            con.execute("UPDATE reporting_profiles SET applicability_confirmed=0 WHERE profile_id=?", (self.profile_id,))
+        with self.assertRaisesRegex(ValueError, "must be confirmed"):
+            approve_mapping(self.db, mapping_id, reviewer="Reviewer", approval_note="Reviewed.")
+
+    def test_mandatory_review_suspense_can_never_be_approved(self):
+        mapping_id = self.create("Opening Balance Suspense", "suspense_unidentified", "Blocked")
+        with self.assertRaisesRegex(ValueError, "permanently excluded"):
+            approve_mapping(self.db, mapping_id, reviewer="Reviewer", approval_note="Reviewed.")
+
+    def test_approval_is_audited_and_only_approved_mapping_is_exported(self):
+        mapping_id = self.create()
+        self.assertEqual(approved_mappings_for_statements(self.db, self.profile_id), {})
+        approve_mapping(self.db, mapping_id, reviewer="Reviewer A", approval_note="Matched to bank statement.")
+        approved = approved_mappings_for_statements(self.db, self.profile_id)
+        self.assertEqual(approved["code:100"]["economic_nature_code"], "cash_and_bank")
+        with connect_database(self.db) as con:
+            events = con.execute(
+                "SELECT event_type, actor, before_json, after_json, reason FROM mapping_audit_events WHERE mapping_id=?",
+                (mapping_id,),
+            ).fetchall()
+        self.assertEqual([event["event_type"] for event in events], ["CREATED", "APPROVED"])
+        self.assertEqual(events[-1]["actor"], "Reviewer A")
+        self.assertEqual(json.loads(events[-1]["before_json"])["mapping_status"], "Suggested")
+        self.assertEqual(events[-1]["reason"], "Matched to bank statement.")
+
+    def test_rejection_is_audited_and_not_exported(self):
+        mapping_id = self.create("Miscellaneous", None)
+        reject_mapping(self.db, mapping_id, reviewer="Reviewer B", reason="Insufficient ledger description.")
+        self.assertEqual(list_mappings(self.db, self.profile_id)[0]["mapping_status"], "Rejected")
+        self.assertEqual(approved_mappings_for_statements(self.db, self.profile_id), {})
+
+    def test_entity_and_profile_mismatch_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "does not belong"):
+            create_mapping(self.db, entity_id=999, profile_id=self.profile_id, source_account_name="Cash")
+
+
+if __name__ == "__main__":
+    unittest.main()
