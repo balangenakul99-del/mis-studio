@@ -137,6 +137,14 @@ class ReportingEngineTests(unittest.TestCase):
         self.assertEqual(ratios["current_ratio"].current_value, Decimal("3"))
         self.assertEqual(ratios["working_capital"].current_value, Decimal("1000"))
         self.assertEqual(ratios["interest_coverage"].current_value, Decimal("5"))
+        incomplete_map = dict(self.mappings)
+        incomplete_map.pop(account_key("100", "Cash"))
+        incomplete_statement = build_financial_statements(
+            self.current, incomplete_map, reporting_profile="Schedule III Division II", profile_confirmed=True,
+        )
+        incomplete_ratios = {x.code: x for x in analyse_ratios(incomplete_statement, None, incomplete_map)}
+        self.assertIsNone(incomplete_ratios["net_profit_margin"].current_value)
+        self.assertIsNone(incomplete_ratios["debt_equity"].current_value)
         self.assertIsNone(ratios["return_on_assets"].comparative_value)
 
     def test_commentary_and_exports_are_generated(self):
@@ -148,7 +156,7 @@ class ReportingEngineTests(unittest.TestCase):
         commentary = generate_commentary(comparative, ratios)
         self.assertTrue(commentary)
         frames = build_report_frames(comparative.current, comparative=comparative, ratios=ratios, commentary=commentary)
-        excel = export_excel(frames, entity="Synthetic Co", period="FY 2026-27", profile="Schedule III Division II")
+        excel = export_excel(frames, entity="Synthetic & Co", period="FY 2026-27", profile="Schedule III Division II")
         pdf = export_pdf(frames, entity="Synthetic Co", period="FY 2026-27", profile="Schedule III Division II")
         self.assertTrue(excel.startswith(b"PK"))
         self.assertTrue(pdf.startswith(b"%PDF"))
