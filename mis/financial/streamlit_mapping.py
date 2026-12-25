@@ -1,4 +1,4 @@
-"""Session-scoped Streamlit interface for governed account mapping and draft statements."""
+"""Session-scoped mapping review, comparative statements and reporting UI."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,6 +7,13 @@ import tempfile
 import pandas as pd
 import streamlit as st
 
+from mis.financial.commentary import generate_commentary
+from mis.financial.comparative import build_comparative_statements
+from mis.financial.ratios import analyse_ratios
+from mis.financial.reporting import build_report_frames, export_excel, export_pdf
+from mis.financial.schedule_iii import (
+    build_face_rows, get_layout, line_by_code, lines_for_element,
+)
 from mis.financial.statements import build_financial_statements
 from mis.mapping.database import connect_database, initialize_database
 from mis.mapping.suggestions import suggest_mapping
@@ -25,6 +32,16 @@ PRESENTATIONS = [
     "Management MIS — not a statutory format",
     "Other / to be confirmed",
 ]
+
+
+def _division(presentation: str) -> str | None:
+    if "Division I" in presentation:
+        return "I"
+    if "Division II" in presentation:
+        return "II"
+    if "Division III" in presentation:
+        return "III"
+    return None
 
 
 def _session_database() -> Path:
@@ -49,8 +66,23 @@ def _classification_options() -> list[str]:
     return [""] + [item.code for item in canonical_taxonomy]
 
 
-def render_mapping_review(snapshot, entity_name: str, currency: str, period: str) -> None:
-    """Render the opt-in mapping workflow; no database is created until user starts it."""
+def _mapping_line_options(division: str | None, classification_code: str):
+    if not division or not classification_code:
+        return ()
+    classification = next((item for item in canonical_taxonomy if item.code == classification_code), None)
+    if classification is None:
+        return ()
+    return lines_for_element(division, classification.statement_element)
+
+
+def render_mapping_review(
+    snapshot,
+    entity_name: str,
+    currency: str,
+    period: str,
+    comparative_snapshot=None,
+) -> None:
+    """Render opt-in review. Mapping DB is temporary and never shared across sessions."""
     st.divider()
     st.header("Account mapping and financial statement review")
     st.caption(
@@ -73,6 +105,7 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
         st.subheader("1. Confirm the reporting profile")
         with st.form("mis_reporting_profile_form"):
             entity = st.text_input("Legal entity name", value=entity_name or "")
+            entity_type = st.selectbox("Entity type", ["Company", "NBFC"])
             framework = st.selectbox("Accounting framework", FRAMEWORKS)
             presentation = st.selectbox("Presentation profile", PRESENTATIONS)
             profile_currency = st.selectbox(
@@ -83,7 +116,7 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
             financial_year_start = st.text_input("Financial year start (YYYY-MM-DD)", placeholder="e.g. 2026-04-01")
             reviewer = st.text_input("Profile confirmed by")
             confirmed = st.checkbox(
-                "I have verified the entity's applicable accounting framework and presentation requirements.",
+                "I have verified the entity type, accounting framework and presentation requirements.",
                 value=False,
             )
             submitted = st.form_submit_button("Create session reporting profile")
@@ -92,7 +125,20 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
                 st.error("Entity name and reviewer identity are required.")
                 return
             if framework.startswith("Other") or presentation.startswith("Other"):
-                st.error("Select a defined framework and presentation profile. Do not use an unconfirmed profile for statements.")
+                st.error("Select a defined framework and presentation profile.")
+                return
+            division = _division(presentation)
+            if division == "I" and framework != "Accounting Standards (AS)":
+                st.error("Schedule III Division I is for companies applying the Companies (Accounting Standards) Rules, 2006.")
+                return
+            if division in {"II", "III"} and framework != "Ind AS":
+                st.error("Schedule III Division II and III require the Ind AS framework.")
+                return
+            if division == "III" and entity_type != "NBFC":
+                st.error("Schedule III Division III is specifically for an NBFC applying Ind AS.")
+                return
+            if division != "III" and entity_type == "NBFC":
+                st.error("An Ind AS NBFC should use Division III; confirm the applicable NBFC reporting requirements.")
                 return
             if not confirmed:
                 st.error("Confirm applicability before creating a usable reporting profile.")
@@ -100,8 +146,8 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
             path = _session_database()
             with connect_database(path) as con:
                 entity_id = con.execute(
-                    "INSERT INTO entities(legal_name, entity_type, industry) VALUES (?, 'Company', NULL)",
-                    (entity.strip(),),
+                    "INSERT INTO entities(legal_name, entity_type, industry) VALUES (?, ?, NULL)",
+                    (entity.strip(), entity_type),
                 ).lastrowid
                 profile_id = con.execute(
                     """INSERT INTO reporting_profiles
@@ -115,20 +161,22 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
                 ).lastrowid
             st.session_state["mis_mapping_profile"] = {
                 "entity_id": int(entity_id), "profile_id": int(profile_id),
-                "entity": entity.strip(), "framework": framework,
-                "presentation": presentation, "currency": profile_currency,
+                "entity": entity.strip(), "entity_type": entity_type,
+                "framework": framework, "presentation": presentation,
+                "currency": profile_currency, "division": division,
             }
             st.rerun()
         return
 
     profile = st.session_state["mis_mapping_profile"]
+    division = profile["division"]
     st.success(
-        f"Confirmed profile: {profile['entity']} · {profile['framework']} · "
-        f"{profile['presentation']} · {profile['currency']}"
+        f"Confirmed profile: {profile['entity']} · {profile['entity_type']} · "
+        f"{profile['framework']} · {profile['presentation']} · {profile['currency']}"
     )
     if not st.session_state.get("mis_mapping_created"):
         st.subheader("2. Generate account mapping candidates")
-        st.caption("Each row is prefilled only where a deterministic rule finds a plausible match. Review every selection before creating candidates.")
+        st.caption("Review every suggested economic nature. No Schedule III line is assigned automatically.")
         rows = list(snapshot.rows)
         keys = [
             f"code:{row.ledger_code.strip().casefold()}" if row.ledger_code and row.ledger_code.strip()
@@ -136,16 +184,16 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
             for row in rows
         ]
         if len(keys) != len(set(keys)):
-            st.error("Duplicate account keys were found in the Trial Balance. Resolve duplicate codes/names before creating mappings; the system will not silently merge them.")
+            st.error("Duplicate account keys were found in the Trial Balance. Resolve duplicate codes/names before creating mappings; rows are not merged.")
             return
         with st.form("mis_create_mapping_candidates"):
             selections = []
+            labels = {item.code: item.label for item in canonical_taxonomy}
             for index, row in enumerate(rows):
                 suggestion = suggest_mapping(
                     row.ledger_name, source_group=row.primary_group,
                     closing_balance=row.closing_net,
                 )
-                label_by_code = {item.code: item.label for item in canonical_taxonomy}
                 options = _classification_options()
                 default = suggestion.classification_code if suggestion.classification_code in options else ""
                 st.markdown(f"**{row.ledger_name}**")
@@ -154,10 +202,8 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
                     f"Closing net: {row.closing_net} · Suggestion: {suggestion.rationale}"
                 )
                 selected = st.selectbox(
-                    "Economic nature",
-                    options,
-                    index=options.index(default),
-                    format_func=lambda code, labels=label_by_code: "— Needs manual classification —" if not code else labels[code],
+                    "Economic nature", options, index=options.index(default),
+                    format_func=lambda code, names=labels: "— Needs manual classification —" if not code else names[code],
                     key=f"mis_candidate_class_{index}",
                 )
                 selections.append((row, suggestion, selected))
@@ -170,15 +216,11 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
                 )
                 create_mapping(
                     path, entity_id=profile["entity_id"], profile_id=profile["profile_id"],
-                    source_account_name=row.ledger_name,
-                    source_account_code=row.ledger_code,
-                    source_group=row.primary_group,
-                    economic_nature_code=selected or None,
-                    mapping_status=status,
-                    confidence_score=suggestion.confidence,
+                    source_account_name=row.ledger_name, source_account_code=row.ledger_code,
+                    source_group=row.primary_group, economic_nature_code=selected or None,
+                    mapping_status=status, confidence_score=suggestion.confidence,
                     suggestion_method="deterministic_rule" if suggestion.classification_code else "manual",
-                    rule_id=suggestion.rule_id,
-                    rationale=suggestion.rationale,
+                    rule_id=suggestion.rule_id, rationale=suggestion.rationale,
                 )
             st.session_state["mis_mapping_created"] = True
             st.rerun()
@@ -196,40 +238,73 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
             st.markdown(f"**{item['source_account_name']}** · {item['source_account_code'] or 'No code'}")
             st.caption(
                 f"Status: {item['mapping_status']} · Suggested classification: "
-                f"{labels.get(item['economic_nature_code'], 'Unclassified')} · "
-                f"Rule: {item['rule_id'] or 'Manual'}"
+                f"{labels.get(item['economic_nature_code'], 'Unclassified')} · Rule: {item['rule_id'] or 'Manual'}"
             )
             if item["mapping_status"] in {"Suggested", "Needs Review", "Blocked"}:
                 current = item["economic_nature_code"] or ""
                 options = _classification_options()
                 chosen = st.selectbox(
-                    "Confirm / change classification", options,
+                    "Confirm / change economic nature", options,
                     index=options.index(current) if current in options else 0,
                     format_func=lambda code, names=labels: "— Unclassified —" if not code else names[code],
                     key=f"mis_edit_class_{item['mapping_id']}",
                 )
+                line_options = _mapping_line_options(division, chosen)
+                if division:
+                    line_codes = [""] + [line.code for line in line_options]
+                    line_labels = {line.code: line.label for line in line_options}
+                    current_line = item["presentation_line"] or ""
+                    selected_line = st.selectbox(
+                        "Schedule III face line", line_codes,
+                        index=line_codes.index(current_line) if current_line in line_codes else 0,
+                        format_func=lambda code, names=line_labels: "— Select after reviewing nature —" if not code else names[code],
+                        key=f"mis_line_{item['mapping_id']}",
+                    )
+                    selected_layout_line = line_by_code(division, selected_line) if selected_line else None
+                    current_noncurrent = selected_layout_line.current_noncurrent if selected_layout_line else None
+                else:
+                    selected_line = st.text_input(
+                        "Management MIS presentation line",
+                        value=item["presentation_line"] or "",
+                        key=f"mis_line_{item['mapping_id']}",
+                    )
+                    current_noncurrent = None
+                note_group = st.text_input("Note group", value=item["note_group"] or "", key=f"mis_note_{item['mapping_id']}")
+                sub_note = st.text_input("Sub-note group", value=item["sub_note_group"] or "", key=f"mis_subnote_{item['mapping_id']}")
                 note = st.text_input(
                     "Review note / evidence checked",
                     key=f"mis_review_note_{item['mapping_id']}",
                 )
                 left, right = st.columns(2)
-                if left.button("Save classification", key=f"mis_save_{item['mapping_id']}"):
+                if left.button("Save classification and presentation", key=f"mis_save_{item['mapping_id']}"):
                     try:
                         update_mapping_candidate(
                             db_path, item["mapping_id"], economic_nature_code=chosen or None,
+                            presentation_line=selected_line or None,
+                            note_group=note_group or None, sub_note_group=sub_note or None,
+                            current_noncurrent=current_noncurrent,
                             reviewer=reviewer, reason=note,
                         )
-                        st.success("Classification change saved to the audit trail.")
+                        st.success("Classification and presentation change saved to the audit trail.")
                         st.rerun()
                     except ValueError as exc:
                         st.error(str(exc))
                 if right.button("Approve mapping", type="primary", key=f"mis_approve_{item['mapping_id']}"):
                     try:
+                        if division and not selected_line:
+                            raise ValueError("Select the Schedule III face line before approval.")
+                        update_mapping_candidate(
+                            db_path, item["mapping_id"], economic_nature_code=chosen or None,
+                            presentation_line=selected_line or None,
+                            note_group=note_group or None, sub_note_group=sub_note or None,
+                            current_noncurrent=current_noncurrent,
+                            reviewer=reviewer, reason=note,
+                        )
                         approve_mapping(
                             db_path, item["mapping_id"], reviewer=reviewer,
                             approval_note=note,
                         )
-                        st.success("Mapping approved.")
+                        st.success("Mapping approved with presentation details.")
                         st.rerun()
                     except ValueError as exc:
                         st.error(str(exc))
@@ -240,8 +315,13 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
                     except ValueError as exc:
                         st.error(str(exc))
             else:
-                st.caption(f"Reviewer: {item['reviewer'] or '—'} · Note: {item['approval_note'] or '—'}")
+                line = line_by_code(division, item["presentation_line"]) if division and item["presentation_line"] else None
+                st.caption(
+                    f"Presentation: {line.label if line else item['presentation_line'] or '—'} · "
+                    f"Reviewer: {item['reviewer'] or '—'} · Note: {item['approval_note'] or '—'}"
+                )
 
+    mappings = list_mappings(db_path, profile["profile_id"])
     approved = sum(1 for item in mappings if item["mapping_status"] == "Approved")
     st.metric("Approved mappings", approved)
     if approved:
@@ -250,35 +330,90 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
             snapshot, approved_map,
             reporting_profile=profile["presentation"], profile_confirmed=True,
         )
-        st.subheader("4. Draft financial statement preview")
-        st.caption("Draft output only. Statutory line-item and note requirements still require profile-specific validation.")
+        comparative = None
+        if comparative_snapshot is not None:
+            if comparative_snapshot.status == "ready":
+                try:
+                    comparative = build_comparative_statements(
+                        snapshot, comparative_snapshot, approved_map,
+                        reporting_profile=profile["presentation"], profile_confirmed=True,
+                    )
+                except ValueError as exc:
+                    st.warning(f"Comparative statements could not be prepared: {exc}")
+            else:
+                st.warning(
+                    f"Comparative Trial Balance is {comparative_snapshot.status}; "
+                    "comparative statements and related ratios are withheld."
+                )
+        else:
+            st.info("No comparative Trial Balance supplied. Comparative columns and average-balance ratios are unavailable.")
+
+        face_rows = []
+        face_warnings = ()
+        if division:
+            face_rows, face_warnings = build_face_rows(statements, division, comparative)
+            st.subheader(f"4. Schedule III Division {division} — draft face presentation")
+            if face_warnings:
+                for warning in face_warnings:
+                    st.warning(warning)
+            st.dataframe(pd.DataFrame(face_rows), width="stretch", hide_index=True)
+
+        st.subheader("5. Financial statement controls")
         a, b, c, d = st.columns(4)
         a.metric("Total assets", f"{profile['currency']} {statements.total_assets:,.2f}")
         b.metric("Total liabilities", f"{profile['currency']} {statements.total_liabilities:,.2f}")
         c.metric("Total equity", f"{profile['currency']} {statements.total_equity:,.2f}")
         d.metric("Profit / (loss)", f"{profile['currency']} {statements.profit_or_loss:,.2f}")
         st.metric("Balance Sheet difference", f"{profile['currency']} {statements.balance_sheet_difference:,.2f}")
-        if statements.final_ready:
-            st.success("Draft mapping and normaliser controls pass. This is not a statutory sign-off.")
+        if statements.final_ready and not face_warnings:
+            st.success("Draft mapping and statement controls pass. This is not a statutory sign-off.")
         else:
-            st.warning("Draft is not ready: resolve unmapped/unapproved exceptions, normaliser findings or balance-sheet differences.")
-        bs_rows = [
-            {"Classification": line.label, "Presentation line": line.presentation_line or line.label,
-             "Note": line.note_group or "", "Sub-note": line.sub_note_group or "",
-             "Amount": str(line.amount), "Accounts": line.account_count}
-            for line in statements.balance_sheet
-        ]
-        pnl_rows = [
-            {"Classification": line.label, "Presentation line": line.presentation_line or line.label,
-             "Note": line.note_group or "", "Sub-note": line.sub_note_group or "",
-             "Amount": str(line.amount), "Accounts": line.account_count}
-            for line in statements.profit_and_loss
-        ]
-        tab_bs, tab_pnl, tab_exc = st.tabs(["Balance Sheet", "Statement of Profit and Loss", "Exceptions"])
+            st.warning("Draft is not ready: resolve unmapped/unapproved exceptions, invalid presentation lines, normaliser findings or balance-sheet differences.")
+
+        tab_bs, tab_pnl, tab_comp, tab_ratios, tab_commentary, tab_exc = st.tabs([
+            "Balance Sheet", "Statement of Profit and Loss", "Comparatives",
+            "Ratios & KPIs", "Analytical commentary", "Exceptions",
+        ])
         with tab_bs:
-            st.dataframe(pd.DataFrame(bs_rows), width="stretch", hide_index=True)
+            st.dataframe(pd.DataFrame([
+                {"Classification": line.label, "Presentation line": line.presentation_line,
+                 "Note": line.note_group or "", "Sub-note": line.sub_note_group or "",
+                 "Current / Non-current": line.current_noncurrent or "",
+                 "Amount": str(line.amount), "Accounts": line.account_count}
+                for line in statements.balance_sheet
+            ]), width="stretch", hide_index=True)
         with tab_pnl:
-            st.dataframe(pd.DataFrame(pnl_rows), width="stretch", hide_index=True)
+            st.dataframe(pd.DataFrame([
+                {"Classification": line.label, "Presentation line": line.presentation_line,
+                 "Note": line.note_group or "", "Sub-note": line.sub_note_group or "",
+                 "Amount": str(line.amount), "Accounts": line.account_count}
+                for line in statements.profit_and_loss
+            ]), width="stretch", hide_index=True)
+        with tab_comp:
+            if comparative:
+                st.dataframe(pd.DataFrame([
+                    {"Statement": line.statement, "Particulars": line.presentation_line,
+                     "Current": str(line.current_amount), "Previous": str(line.comparative_amount),
+                     "Variance": str(line.variance),
+                     "Variance %": str(line.variance_percent) if line.variance_percent is not None else "—"}
+                    for line in comparative.lines
+                ]), width="stretch", hide_index=True)
+            else:
+                st.info("Comparative output is unavailable until a Ready comparative Trial Balance is supplied.")
+        ratios = analyse_ratios(statements, comparative.comparative if comparative else None, approved_map)
+        with tab_ratios:
+            st.dataframe(pd.DataFrame([
+                {"Ratio / KPI": ratio.label,
+                 "Current": str(ratio.current_value) if ratio.current_value is not None else "—",
+                 "Comparative": str(ratio.comparative_value) if ratio.comparative_value is not None else "—",
+                 "Unit": ratio.unit, "Formula": ratio.formula, "Status": ratio.status}
+                for ratio in ratios
+            ]), width="stretch", hide_index=True)
+        commentary = generate_commentary(comparative, ratios)
+        with tab_commentary:
+            for observation in commentary:
+                st.markdown(f"- {observation}")
+            st.caption("Rule-based observations only; movements are not automatically labelled favourable or adverse.")
         with tab_exc:
             exception_rows = [
                 {"Account": item.ledger_name, "Code": item.ledger_code or "",
@@ -287,3 +422,28 @@ def render_mapping_review(snapshot, entity_name: str, currency: str, period: str
                 for item in statements.exceptions
             ]
             st.dataframe(pd.DataFrame(exception_rows), width="stretch", hide_index=True)
+
+        frames = build_report_frames(
+            statements, comparative=comparative, ratios=ratios, commentary=commentary,
+        )
+        if face_rows:
+            frames["Schedule III Face"] = pd.DataFrame(face_rows)
+        st.subheader("6. Download draft reports")
+        st.caption("Exports include control totals, comparative analysis where available, ratios, commentary and exceptions. They remain draft outputs.")
+        excel_bytes = export_excel(
+            frames, entity=profile["entity"], period=period,
+            profile=profile["presentation"],
+        )
+        pdf_bytes = export_pdf(
+            frames, entity=profile["entity"], period=period,
+            profile=profile["presentation"],
+        )
+        st.download_button(
+            "Download MIS report — Excel", data=excel_bytes,
+            file_name="MIS_Studio_Draft_Report.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        st.download_button(
+            "Download MIS report — PDF", data=pdf_bytes,
+            file_name="MIS_Studio_Draft_Report.pdf", mime="application/pdf",
+        )
