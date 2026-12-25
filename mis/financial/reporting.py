@@ -3,17 +3,17 @@ from __future__ import annotations
 
 from io import BytesIO
 from decimal import Decimal
-from typing import Iterable
+from xml.sax.saxutils import escape
 
 import pandas as pd
 from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
 from openpyxl.utils import get_column_letter
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 
 
 def _money(value):
@@ -148,9 +148,12 @@ def export_pdf(
         if frame.empty:
             story.append(Paragraph("No rows available.", body))
             continue
-        data = [[Paragraph(str(col), body) for col in frame.columns]]
+        data = [[Paragraph(escape(str(col)), body) for col in frame.columns]]
         for row in frame.itertuples(index=False, name=None):
-            data.append([Paragraph(str(value if value is not None else ""), body) for value in row])
+            data.append([
+                Paragraph(escape(str(value if value is not None else "")), body)
+                for value in row
+            ])
         widths = [max(24*mm, (landscape(A4)[0] - 30*mm) / max(len(frame.columns), 1))] * len(frame.columns)
         table = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
         table.setStyle(TableStyle([
