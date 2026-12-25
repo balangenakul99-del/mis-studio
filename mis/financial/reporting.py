@@ -70,12 +70,20 @@ def build_report_frames(
          "Formula": r.formula, "Interpretation": r.interpretation, "Status": r.status}
         for r in ratios
     ])
-    exceptions = pd.DataFrame([
-        {"Ledger Code": item.ledger_code or "", "Ledger Name": item.ledger_name,
+    exception_rows = [
+        {"Period": "Current", "Ledger Code": item.ledger_code or "", "Ledger Name": item.ledger_name,
          "Source Sheet": item.source_sheet, "Source Row": item.source_row,
          "Closing Net": _money(item.closing_net), "Reason": item.reason}
         for item in statements.exceptions
-    ])
+    ]
+    if comparative is not None:
+        exception_rows.extend(
+            {"Period": "Comparative", "Ledger Code": item.ledger_code or "", "Ledger Name": item.ledger_name,
+             "Source Sheet": item.source_sheet, "Source Row": item.source_row,
+             "Closing Net": _money(item.closing_net), "Reason": item.reason}
+            for item in comparative.comparative.exceptions
+        )
+    exceptions = pd.DataFrame(exception_rows)
     commentary_frame = pd.DataFrame({"Observation": list(commentary)})
     return {
         "Summary": summary, "Balance Sheet": balance_sheet,
