@@ -1,3 +1,4 @@
+from .client_workbook import ClientWorkbookTBSnapshots, normalize_client_workbook_trial_balances
 """Financial MIS domain services."""
 
 from .tb_normalizer import (
@@ -11,6 +12,8 @@ from .tb_normalizer import (
 )
 
 __all__ = [
+    "ClientWorkbookTBSnapshots",
+    "normalize_client_workbook_trial_balances",
     "AMOUNT_FIELDS",
     "DEFAULT_TOLERANCE",
     "NormalizedTBRow",
