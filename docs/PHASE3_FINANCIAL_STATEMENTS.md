@@ -39,10 +39,10 @@ The TB normaliser stores debit less credit as the signed closing net. Statement 
 - Profile name and explicit confirmation are required.
 - Unmapped, Suggested, Needs Review, Blocked, unknown and suspense mappings are excluded and listed as exceptions with source sheet and row.
 - No residual is posted to reserves, retained earnings, other income or another balancing line.
-- Balance Sheet difference is displayed as assets less liabilities less equity; it is diagnostic only and is never adjusted.
+- Balance Sheet difference is calculated as assets less liabilities, equity and current-period profit/loss (the result forms part of closing equity even before a year-end transfer entry). It is diagnostic only and is never adjusted. Final readiness also requires this difference to be within ₹0.01.
 - Final readiness requires a clean normalized TB and no mapping exceptions. Draft output remains clearly marked draft-only.
 - Current/non-current splits and statutory note presentation are not inferred by this first calculation layer.
 
 ## Deliberate limitations
 
-This foundation does not yet persist mapping approvals from SQLite, select Schedule III Division I/II/III line-item taxonomies, calculate cash flows, or render statements in the Streamlit UI. Those are separate follow-on tasks requiring confirmed entity profile and reviewer decisions.
+SQLite-backed mapping approval and audit APIs are now available in `mis.mapping.workflow`, and approved mappings can be exported directly into the statement builder. This foundation does not yet select Schedule III Division I/II/III line-item taxonomies, calculate cash flows, or render statements in the Streamlit UI. Those are separate follow-on tasks requiring confirmed entity profile and reviewer decisions.
