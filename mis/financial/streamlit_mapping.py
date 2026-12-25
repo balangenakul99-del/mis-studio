@@ -35,12 +35,12 @@ PRESENTATIONS = [
 
 
 def _division(presentation: str) -> str | None:
-    if "Division I" in presentation:
-        return "I"
-    if "Division II" in presentation:
-        return "II"
     if "Division III" in presentation:
         return "III"
+    if "Division II" in presentation:
+        return "II"
+    if "Division I" in presentation:
+        return "I"
     return None
 
 
