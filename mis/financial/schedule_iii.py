@@ -188,83 +188,145 @@ def line_by_code(division: str, code: str) -> PresentationLine | None:
 def build_face_rows(statements, division: str, comparative_statements=None):
     """Return ordered draft face rows plus unclassified-line warnings.
 
-    Current-period profit/loss is displayed separately within equity for
-    presentation only; no journal or balancing adjustment is created.
+    Current-period profit/loss is displayed as a presentation-only equity
+    component; no journal or balancing adjustment is created.
     """
+    from decimal import Decimal
+
     layout = get_layout(division)
     warnings: list[str] = []
     rows = []
-    current_by_code = {}
-    prior_by_code = {}
-    notes_by_code = {}
-    for line in (*statements.balance_sheet, *statements.profit_and_loss):
-        current_by_code[line.presentation_line] = current_by_code.get(line.presentation_line, 0) + line.amount
+    current_lines = (*statements.balance_sheet, *statements.profit_and_loss)
+    prior_statements = comparative_statements.comparative if comparative_statements else None
+    prior_lines = (
+        (*prior_statements.balance_sheet, *prior_statements.profit_and_loss)
+        if prior_statements else ()
+    )
+    current_by_code: dict[str, Decimal] = {}
+    prior_by_code: dict[str, Decimal] = {}
+    notes_by_code: dict[str, set[str]] = {}
+    valid_codes = {item.code for item in layout}
+    for line in current_lines:
+        current_by_code[line.presentation_line] = current_by_code.get(line.presentation_line, Decimal("0")) + line.amount
         if line.note_group:
             notes_by_code.setdefault(line.presentation_line, set()).add(line.note_group)
-        if line.presentation_line not in {item.code for item in layout}:
+        if line.presentation_line not in valid_codes:
             warnings.append(
                 f"{line.label} is mapped to '{line.presentation_line}', which is not a line in Schedule III Division {division}."
             )
-    if comparative_statements:
-        for line in (*comparative_statements.comparative.balance_sheet,
-                     *comparative_statements.comparative.profit_and_loss):
-            prior_by_code[line.presentation_line] = prior_by_code.get(line.presentation_line, 0) + line.amount
+    for line in prior_lines:
+        prior_by_code[line.presentation_line] = prior_by_code.get(line.presentation_line, Decimal("0")) + line.amount
 
-    for item in layout:
-        amount = current_by_code.get(item.code, 0)
-        prior = prior_by_code.get(item.code, 0)
-        if amount or prior:
+    def add_row(statement, section, label, current, prior=None, note=""):
+        rows.append({
+            "Statement": statement, "Section": section, "Particulars": label,
+            "Note": note, "Current Period": current,
+            "Previous Period": prior if comparative_statements else None,
+            "Line Code": "derived_" + label.casefold().replace(" ", "_").replace("/", "_"),
+        })
+
+    def add_face_line(item):
+        current = current_by_code.get(item.code, Decimal("0"))
+        prior = prior_by_code.get(item.code, Decimal("0"))
+        if current or prior:
             rows.append({
                 "Statement": item.statement, "Section": item.section,
                 "Particulars": item.label,
                 "Note": "; ".join(sorted(notes_by_code.get(item.code, set()))),
-                "Current Period": amount,
+                "Current Period": current,
                 "Previous Period": prior if comparative_statements else None,
                 "Line Code": item.code,
             })
 
-    # Show the current result as an equity presentation component. It is
-    # derived from the P&L and is not posted back to the TB.
-    rows.append({
-        "Statement": "Balance Sheet", "Section": "Equity",
-        "Particulars": "Current-period profit / (loss) — presentation only",
-        "Note": "Derived from Statement of Profit and Loss; no journal posted",
-        "Current Period": statements.profit_or_loss,
-        "Previous Period": comparative_statements.comparative.profit_or_loss if comparative_statements else None,
-        "Line Code": "derived_current_result",
-    })
-    current_totals = {
-        "Total assets": statements.total_assets,
-        "Total liabilities": statements.total_liabilities,
-        "Total equity including current-period result": statements.total_equity + statements.profit_or_loss,
-        "Total equity and liabilities": statements.total_liabilities + statements.total_equity + statements.profit_or_loss,
-        "Total income": statements.total_income,
-        "Total expenses": statements.total_expenses,
-        "Profit / (loss) for the period": statements.profit_or_loss,
-        "Balance Sheet difference (control)": statements.balance_sheet_difference,
-    }
-    prior_statements = comparative_statements.comparative if comparative_statements else None
-    prior_totals = {
-        "Total assets": prior_statements.total_assets,
-        "Total liabilities": prior_statements.total_liabilities,
-        "Total equity including current-period result": prior_statements.total_equity + prior_statements.profit_or_loss,
-        "Total equity and liabilities": prior_statements.total_liabilities + prior_statements.total_equity + prior_statements.profit_or_loss,
-        "Total income": prior_statements.total_income,
-        "Total expenses": prior_statements.total_expenses,
-        "Profit / (loss) for the period": prior_statements.profit_or_loss,
-        "Balance Sheet difference (control)": prior_statements.balance_sheet_difference,
-    } if prior_statements else {}
-    for label, value in current_totals.items():
-        statement = "Statement of Profit and Loss" if label in {
-            "Total income", "Total expenses", "Profit / (loss) for the period"
-        } else "Balance Sheet"
-        rows.append({
-            "Statement": statement, "Section": "Control totals",
-            "Particulars": label, "Note": "Control / derived subtotal",
-            "Current Period": value,
-            "Previous Period": prior_totals.get(label),
-            "Line Code": "total_" + label.casefold().replace(" ", "_").replace("/", "_"),
-        })
+    def add_current_result():
+        add_row(
+            "Balance Sheet", "Equity",
+            "Current-period profit / (loss) — presentation only",
+            statements.profit_or_loss,
+            prior_statements.profit_or_loss if prior_statements else None,
+            "Derived from Statement of Profit and Loss; no journal posted",
+        )
+
+    def add_total_assets():
+        add_row(
+            "Balance Sheet", "Control totals", "Total assets",
+            statements.total_assets,
+            prior_statements.total_assets if prior_statements else None,
+            "Derived subtotal",
+        )
+
+    def add_total_equity_liabilities():
+        add_row(
+            "Balance Sheet", "Control totals", "Total equity and liabilities",
+            statements.total_liabilities + statements.total_equity + statements.profit_or_loss,
+            (prior_statements.total_liabilities + prior_statements.total_equity + prior_statements.profit_or_loss)
+            if prior_statements else None,
+            "Includes current-period result as a presentation-only equity component",
+        )
+
+    bs_layout = [item for item in layout if item.statement == "Balance Sheet"]
+    for index, item in enumerate(bs_layout):
+        add_face_line(item)
+        next_section = bs_layout[index + 1].section if index + 1 < len(bs_layout) else None
+        if item.section == "Equity" and next_section != "Equity":
+            add_current_result()
+            if division == "III":
+                add_total_equity_liabilities()
+        if item.section in {"Current assets", "Non-financial assets"} and next_section != item.section:
+            add_total_assets()
+        if item.section == "Current liabilities" and next_section != "Current liabilities":
+            add_total_equity_liabilities()
+
+    tax_expense = sum(
+        (line.amount for line in statements.profit_and_loss
+         if line.classification_code == "income_tax_expense"),
+        Decimal("0"),
+    )
+    prior_tax_expense = sum(
+        (line.amount for line in prior_statements.profit_and_loss
+         if line.classification_code == "income_tax_expense"),
+        Decimal("0"),
+    ) if prior_statements else Decimal("0")
+    pnl_layout = [item for item in layout if item.statement == "Statement of Profit and Loss"]
+    income_lines = [item for item in pnl_layout if item.element == "INCOME"]
+    expense_lines = [item for item in pnl_layout if item.element == "EXPENSE" and item.code not in {"tax_expense", "nbfc_tax"}]
+    tax_lines = [item for item in pnl_layout if item.code in {"tax_expense", "nbfc_tax"}]
+    for item in income_lines:
+        add_face_line(item)
+    add_row(
+        "Statement of Profit and Loss", "Control totals", "Total income",
+        statements.total_income,
+        prior_statements.total_income if prior_statements else None,
+        "Derived subtotal",
+    )
+    for item in expense_lines:
+        add_face_line(item)
+    add_row(
+        "Statement of Profit and Loss", "Control totals", "Total expenses",
+        statements.total_expenses - tax_expense,
+        prior_statements.total_expenses - prior_tax_expense if prior_statements else None,
+        "Excludes separately presented income-tax expense",
+    )
+    add_row(
+        "Statement of Profit and Loss", "Control totals", "Profit / (loss) before tax",
+        statements.profit_or_loss + tax_expense,
+        prior_statements.profit_or_loss + prior_tax_expense if prior_statements else None,
+        "Derived subtotal",
+    )
+    for item in tax_lines:
+        add_face_line(item)
+    add_row(
+        "Statement of Profit and Loss", "Control totals", "Profit / (loss) for the period",
+        statements.profit_or_loss,
+        prior_statements.profit_or_loss if prior_statements else None,
+        "Derived subtotal",
+    )
+    add_row(
+        "Balance Sheet", "Control totals", "Balance Sheet difference (control)",
+        statements.balance_sheet_difference,
+        prior_statements.balance_sheet_difference if prior_statements else None,
+        "Diagnostic only; no balancing entry posted",
+    )
     return rows, tuple(warnings)
 
 
