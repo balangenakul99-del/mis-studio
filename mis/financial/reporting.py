@@ -58,6 +58,7 @@ def build_report_frames(
         {
             "Statement": line.statement, "Particulars": line.presentation_line,
             "Note Group": line.note_group or "", "Sub-note Group": line.sub_note_group or "",
+            "Current / Non-current": line.current_noncurrent or "",
             "Current Period": _money(line.current_amount),
             "Previous Period": _money(line.comparative_amount),
             "Variance": _money(line.variance),
