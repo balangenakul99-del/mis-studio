@@ -112,6 +112,11 @@ def render_mapping_review(
             )
             financial_year_start = st.text_input("Financial year start (YYYY-MM-DD)", placeholder="e.g. 2026-04-01")
             reviewer = st.text_input("Profile confirmed by")
+            first_financial_statements = st.checkbox(
+                "These are the first financial statements after incorporation (comparative exception).",
+                value=False,
+                disabled=not bool(_division(presentation)),
+            )
             confirmed = st.checkbox(
                 "I have verified the entity type, accounting framework and presentation requirements.",
                 value=False,
@@ -161,6 +166,7 @@ def render_mapping_review(
                 "entity": entity.strip(), "entity_type": entity_type,
                 "framework": framework, "presentation": presentation,
                 "currency": profile_currency, "division": division,
+                "first_financial_statements": first_financial_statements,
             }
             st.rerun()
         return
@@ -344,6 +350,10 @@ def render_mapping_review(
                 )
         else:
             st.info("No comparative Trial Balance supplied. Comparative columns and average-balance ratios are unavailable.")
+            if division and not profile.get("first_financial_statements"):
+                face_warnings = tuple(face_warnings) + (
+                    "Schedule III comparative figures are missing. This exception applies only to the first financial statements laid before the company after incorporation; confirm the first-financial-statements status or provide the immediately preceding period.",
+                )
 
         face_rows = []
         face_warnings = ()
