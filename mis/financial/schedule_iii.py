@@ -353,11 +353,13 @@ _CLASSIFICATION_LINE_CODES = {
     "revenue_from_operations": {"I": ("revenue_operations",), "II": ("revenue_operations",), "III": ("nbfc_interest_income", "nbfc_fees_commission_income")},
     "other_income": {"I": ("other_income",), "II": ("other_income",), "III": ("nbfc_dividend_income", "nbfc_net_gain_fair_value", "nbfc_other_income")},
     "sales_returns": {"I": ("revenue_operations",), "II": ("revenue_operations",), "III": ("nbfc_other_income",)},
-    "cost_of_materials": {"I": ("cost_materials", "purchases_stock", "inventory_changes"), "II": ("cost_materials", "purchases_stock", "inventory_changes"), "III": ("nbfc_other_expenses",)},
+    "cost_of_materials": {"I": ("cost_materials", "purchases_stock", "inventory_changes"), "II": ("cost_materials", "purchases_stock", "inventory_changes")},
     "employee_benefits": {"I": ("employee_benefits",), "II": ("employee_benefits",), "III": ("nbfc_employee_benefits",)},
     "finance_costs": {"I": ("finance_costs",), "II": ("finance_costs",), "III": ("nbfc_finance_costs",)},
     "depreciation_amortisation": {"I": ("depreciation",), "II": ("depreciation",), "III": ("nbfc_depreciation",)},
     "other_expenses": {"I": ("other_expenses",), "II": ("other_expenses",), "III": ("nbfc_other_expenses",)},
+    "exceptional_items": {"I": ("exceptional_items",), "II": ("exceptional_items",)},
+    "impairment_losses": {"I": ("other_expenses",), "II": ("other_expenses",), "III": ("nbfc_impairment",)},
     "income_tax_expense": {"I": ("tax_expense",), "II": ("tax_expense",), "III": ("nbfc_tax",)},
 }
 
