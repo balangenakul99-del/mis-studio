@@ -70,11 +70,12 @@ class FinancialStatementTests(unittest.TestCase):
                 reporting_profile="SCHEDULE_III_DIVISION_II", profile_confirmed=False)
 
     def test_suspense_mapping_is_excluded_even_if_marked_approved(self):
-        mappings = {account_key(None, "Opening Balance Suspense"): self.mapping("suspense_unidentified")}
+        mappings = {account_key("600", "Opening Balance Suspense"): self.mapping("suspense_unidentified")}
         result = build_financial_statements(self.snapshot, mappings,
             reporting_profile="CUSTOM_CONFIRMED", profile_confirmed=True)
         self.assertEqual(result.total_assets, Decimal("0"))
         self.assertEqual(len(result.exceptions), 1)
+        self.assertIn("mandatory-review", result.exceptions[0].reason)
 
 
 if __name__ == "__main__":
