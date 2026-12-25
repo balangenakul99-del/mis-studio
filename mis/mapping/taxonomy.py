@@ -42,6 +42,7 @@ canonical_taxonomy: Final[tuple[Classification, ...]] = (
     Classification("finance_costs", "Finance costs", "EXPENSE", "DEBIT"),
     Classification("depreciation_amortisation", "Depreciation and amortisation", "EXPENSE", "DEBIT"),
     Classification("other_expenses", "Other expenses", "EXPENSE", "DEBIT"),
+    Classification("income_tax_expense", "Income tax expense", "EXPENSE", "DEBIT"),
     Classification("suspense_unidentified", "Suspense / unidentified / migration balance", "CLEARING_SUSPENSE", "VARIABLE", mandatory_review=True),
 )
 
