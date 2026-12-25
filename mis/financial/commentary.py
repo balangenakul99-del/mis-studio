@@ -49,7 +49,11 @@ def generate_commentary(
             )
             continue
         change = ratio.current_value - ratio.comparative_value
-        if abs(change) > Decimal("0.05"):
+        threshold = (
+            max(Decimal("1"), abs(ratio.comparative_value) * Decimal("0.05"))
+            if ratio.unit == "currency" else Decimal("0.05")
+        )
+        if abs(change) > threshold:
             direction = "increased" if change > ZERO else "decreased"
             observations.append(
                 f"{ratio.label}: {direction} from {ratio.comparative_value:,.2f} "
