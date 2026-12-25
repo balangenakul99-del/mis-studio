@@ -1,6 +1,6 @@
 # Phase 3.2 — Governed Draft Financial Statements
 
-Status: first calculation foundation implemented; framework-specific presentation remains pending.
+Status: calculation engine and Streamlit mapping-review workflow implemented. Framework-specific face presentation and exports are documented in `docs/PHASE3_REPORTING.md`.
 
 ## Purpose
 
@@ -15,9 +15,10 @@ mappings = {
     account_key("100", "Cash and Bank"): {
         "mapping_status": "Approved",
         "economic_nature_code": "cash_and_bank",
-        "presentation_line": "Cash and cash equivalents",
+        "presentation_line": "cash_equivalents",
         "note_group": "Cash and cash equivalents",
         "sub_note_group": "Balances with banks",
+        "current_noncurrent": "Current",
     }
 }
 statements = build_financial_statements(
@@ -39,10 +40,20 @@ The TB normaliser stores debit less credit as the signed closing net. Statement 
 - Profile name and explicit confirmation are required.
 - Unmapped, Suggested, Needs Review, Blocked, unknown and suspense mappings are excluded and listed as exceptions with source sheet and row.
 - No residual is posted to reserves, retained earnings, other income or another balancing line.
-- Balance Sheet difference is calculated as assets less liabilities, equity and current-period profit/loss (the result forms part of closing equity even before a year-end transfer entry). It is diagnostic only and is never adjusted. Final readiness also requires this difference to be within ₹0.01.
-- Final readiness requires a clean normalized TB and no mapping exceptions. Draft output remains clearly marked draft-only.
-- Current/non-current splits and statutory note presentation are not inferred by this first calculation layer.
+- Balance Sheet difference is calculated as assets less liabilities, equity and current-period profit/loss. Current-period result is included as a separate presentation-only equity component in the face layout; no journal is posted.
+- Final readiness requires a clean normalized TB, no mapping exceptions and a balance-sheet difference within INR 0.01.
+- Current/non-current classification is explicitly reviewed and recorded for Schedule III Divisions I and II; it is not inferred from account names.
+
+## Streamlit workflow
+
+- Reporting profile and division/framework applicability are explicitly confirmed.
+- Account suggestions are reviewed account-by-account.
+- Schedule III face-line choices are narrowed by economic nature and approved only with reviewer identity and a substantive note.
+- Mapping changes and approvals are written to an audit trail in a temporary session SQLite database.
+- Comparative statements use the same approved mapping profile for both current and preceding-period TB snapshots.
+- Ratios are withheld when mappings are incomplete or required data is missing.
+- Excel and PDF draft reports can be downloaded from the app.
 
 ## Deliberate limitations
 
-SQLite-backed mapping approval and audit APIs are now available in `mis.mapping.workflow`, and approved mappings can be exported directly into the statement builder. This foundation does not yet select Schedule III Division I/II/III line-item taxonomies, calculate cash flows, or render statements in the Streamlit UI. Those are separate follow-on tasks requiring confirmed entity profile and reviewer decisions.
+This is not a complete statutory financial statement generator. Full notes, cash flow statement, statement of changes in equity, all 2021 Schedule III disclosures, CARO disclosures, sector-specific regulatory disclosures and every Accounting Standard requirement are not automated. See `docs/PHASE3_REPORTING.md` for scope, formulas, source basis and review requirements.
