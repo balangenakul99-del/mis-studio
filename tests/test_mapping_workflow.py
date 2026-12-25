@@ -124,5 +124,27 @@ class MappingWorkflowTests(unittest.TestCase):
             approve_mapping(self.db, mapping_id, reviewer="Reviewer C", approval_note="Reviewed.")
 
 
+    def test_schedule_presentation_details_are_persisted_and_audited(self):
+        mapping_id = self.create("Bank loan", "borrowings")
+        update_mapping_candidate(
+            self.db, mapping_id, economic_nature_code="borrowings",
+            presentation_line="short_borrowings", note_group="Borrowings",
+            sub_note_group="Secured", current_noncurrent="Current",
+            reviewer="Reviewer D", reason="Reviewed sanction letter and repayment terms.",
+        )
+        item = next(x for x in list_mappings(self.db, self.profile_id) if x["mapping_id"] == mapping_id)
+        self.assertEqual(item["presentation_line"], "short_borrowings")
+        self.assertEqual(item["note_group"], "Borrowings")
+        self.assertEqual(item["sub_note_group"], "Secured")
+        self.assertEqual(item["current_noncurrent"], "Current")
+        approve_mapping(
+            self.db, mapping_id, reviewer="Reviewer D",
+            approval_note="Verified loan classification and current maturity.",
+        )
+        exported = approved_mappings_for_statements(self.db, self.profile_id)
+        self.assertEqual(exported["code:100"]["current_noncurrent"], "Current")
+        self.assertEqual(exported["code:100"]["presentation_line"], "short_borrowings")
+
+
 if __name__ == "__main__":
     unittest.main()
