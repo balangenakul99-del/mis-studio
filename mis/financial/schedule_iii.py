@@ -89,6 +89,13 @@ def _lines(division: str) -> tuple[PresentationLine, ...]:
             ("tax_expense", "Tax expense", "EXPENSE"),
         ]:
             add(code, label, "Statement of Profit and Loss", element, "Income and expenses")
+        if division == "II":
+            order = {
+                "Non-current assets": 0, "Current assets": 1, "Equity": 2,
+                "Non-current liabilities": 3, "Current liabilities": 4,
+                "Income and expenses": 5,
+            }
+            result.sort(key=lambda item: order.get(item.section, 99))
         return tuple(result)
 
     if division == "III":
