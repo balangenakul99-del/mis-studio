@@ -161,5 +161,33 @@ class MappingWorkflowTests(unittest.TestCase):
             )
 
 
+    def test_division_three_nbfc_profile_accepts_only_nbfc_face_line(self):
+        with connect_database(self.db) as con:
+            nbfc_profile_id = con.execute(
+                """INSERT INTO reporting_profiles
+                   (entity_id, accounting_framework, presentation_profile, applicability_confirmed)
+                   VALUES (?, 'Ind AS', 'SCHEDULE_III_DIVISION_III', 1)""",
+                (self.entity_id,),
+            ).lastrowid
+        mapping_id = create_mapping(
+            self.db, entity_id=self.entity_id, profile_id=nbfc_profile_id,
+            source_account_name="NBFC cash", source_account_code="NBFC-CASH",
+            economic_nature_code="cash_and_bank",
+        )
+        update_mapping_candidate(
+            self.db, mapping_id, economic_nature_code="cash_and_bank",
+            presentation_line="nbfc_cash", reviewer="Reviewer F",
+            reason="Verified NBFC cash and cash equivalents.",
+        )
+        approve_mapping(
+            self.db, mapping_id, reviewer="Reviewer F",
+            approval_note="Confirmed NBFC Division III face classification.",
+        )
+        self.assertEqual(
+            approved_mappings_for_statements(self.db, nbfc_profile_id)["code:nbfc-cash"]["presentation_line"],
+            "nbfc_cash",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
