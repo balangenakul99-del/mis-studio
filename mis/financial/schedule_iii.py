@@ -1,0 +1,178 @@
+"""Schedule III face-presentation line catalogue.
+
+This is a structured draft layout catalogue, not a substitute for the Act,
+applicable Accounting Standards, RBI directions or company-specific disclosures.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class PresentationLine:
+    code: str
+    label: str
+    statement: str
+    element: str
+    section: str
+    current_noncurrent: str | None = None
+
+
+def _lines(division: str) -> tuple[PresentationLine, ...]:
+    result: list[PresentationLine] = []
+
+    def add(code, label, statement, element, section, split=None):
+        result.append(PresentationLine(code, label, statement, element, section, split))
+
+    # Divisions I and II have distinct accounting-framework applicability, while
+    # their broad face headings overlap. Labels remain versioned by division.
+    if division in {"I", "II"}:
+        add("share_capital", "Share capital", "Balance Sheet", "EQUITY", "Equity")
+        add("reserves", "Reserves and surplus / Other equity", "Balance Sheet", "EQUITY", "Equity")
+        add("share_application", "Share application money pending allotment", "Balance Sheet", "EQUITY", "Equity")
+        for code, label in [
+            ("long_borrowings", "Long-term borrowings"),
+            ("lease_liabilities_noncurrent", "Non-current lease liabilities"),
+            ("other_financial_liabilities_noncurrent", "Other non-current financial liabilities"),
+            ("long_provisions", "Long-term provisions"),
+            ("deferred_tax_liabilities", "Deferred tax liabilities (net)"),
+            ("other_noncurrent_liabilities", "Other non-current liabilities"),
+        ]:
+            add(code, label, "Balance Sheet", "LIABILITY", "Non-current liabilities", "Non-current")
+        for code, label in [
+            ("short_borrowings", "Short-term borrowings"),
+            ("trade_payables", "Trade payables"),
+            ("other_financial_liabilities_current", "Other current financial liabilities"),
+            ("other_current_liabilities", "Other current liabilities"),
+            ("short_provisions", "Short-term provisions"),
+            ("current_tax_liabilities", "Current tax liabilities (net)"),
+        ]:
+            add(code, label, "Balance Sheet", "LIABILITY", "Current liabilities", "Current")
+        for code, label in [
+            ("ppe", "Property, plant and equipment"),
+            ("cwip", "Capital work-in-progress"),
+            ("investment_property", "Investment property"),
+            ("goodwill", "Goodwill"),
+            ("intangibles", "Other intangible assets"),
+            ("intangibles_development", "Intangible assets under development"),
+            ("biological_assets", "Biological assets other than bearer plants"),
+            ("noncurrent_investments", "Non-current investments"),
+            ("noncurrent_trade_receivables", "Non-current trade receivables"),
+            ("noncurrent_loans", "Non-current loans"),
+            ("deferred_tax_assets", "Deferred tax assets (net)"),
+            ("other_noncurrent_assets", "Other non-current assets"),
+        ]:
+            add(code, label, "Balance Sheet", "ASSET", "Non-current assets", "Non-current")
+        for code, label in [
+            ("inventory", "Inventories"),
+            ("current_investments", "Current investments"),
+            ("trade_receivables", "Trade receivables"),
+            ("cash_equivalents", "Cash and cash equivalents"),
+            ("bank_balances", "Bank balances other than cash equivalents"),
+            ("current_loans", "Current loans"),
+            ("other_financial_assets", "Other current financial assets"),
+            ("current_tax_assets", "Current tax assets (net)"),
+            ("other_current_assets", "Other current assets"),
+        ]:
+            add(code, label, "Balance Sheet", "ASSET", "Current assets", "Current")
+        for code, label, element in [
+            ("revenue_operations", "Revenue from operations", "INCOME"),
+            ("other_income", "Other income", "INCOME"),
+            ("cost_materials", "Cost of materials consumed", "EXPENSE"),
+            ("purchases_stock", "Purchases of stock-in-trade", "EXPENSE"),
+            ("inventory_changes", "Changes in inventories of finished goods, work-in-progress and stock-in-trade", "EXPENSE"),
+            ("employee_benefits", "Employee benefits expense", "EXPENSE"),
+            ("finance_costs", "Finance costs", "EXPENSE"),
+            ("depreciation", "Depreciation and amortisation expense", "EXPENSE"),
+            ("other_expenses", "Other expenses", "EXPENSE"),
+            ("exceptional_items", "Exceptional items", "EXPENSE"),
+            ("tax_expense", "Tax expense", "EXPENSE"),
+        ]:
+            add(code, label, "Statement of Profit and Loss", element, "Income and expenses")
+        return tuple(result)
+
+    if division == "III":
+        # Division III is specifically for Ind AS NBFCs. Financial and
+        # non-financial assets/liabilities have their own face groupings.
+        for code, label in [
+            ("nbfc_cash", "Cash and cash equivalents"),
+            ("nbfc_bank", "Bank balances other than cash equivalents"),
+            ("nbfc_derivative_assets", "Derivative financial instruments — assets"),
+            ("nbfc_trade_receivables", "Trade receivables"),
+            ("nbfc_other_receivables", "Other receivables"),
+            ("nbfc_loans", "Loans"),
+            ("nbfc_investments", "Investments"),
+            ("nbfc_other_financial_assets", "Other financial assets"),
+        ]:
+            add(code, label, "Balance Sheet", "ASSET", "Financial assets")
+        for code, label in [
+            ("nbfc_inventory", "Inventories"),
+            ("nbfc_current_tax_assets", "Current tax assets (net)"),
+            ("nbfc_deferred_tax_assets", "Deferred tax assets (net)"),
+            ("nbfc_investment_property", "Investment property"),
+            ("nbfc_biological_assets", "Biological assets other than bearer plants"),
+            ("nbfc_ppe", "Property, plant and equipment"),
+            ("nbfc_cwip", "Capital work-in-progress"),
+            ("nbfc_intangibles_development", "Intangible assets under development"),
+            ("nbfc_goodwill", "Goodwill"),
+            ("nbfc_intangibles", "Other intangible assets"),
+            ("nbfc_other_nonfinancial_assets", "Other non-financial assets"),
+        ]:
+            add(code, label, "Balance Sheet", "ASSET", "Non-financial assets")
+        for code, label in [
+            ("nbfc_derivative_liabilities", "Derivative financial instruments — liabilities"),
+            ("nbfc_trade_payables", "Trade payables"),
+            ("nbfc_other_payables", "Other payables"),
+            ("nbfc_debt_securities", "Debt securities"),
+            ("nbfc_borrowings", "Borrowings (other than debt securities)"),
+            ("nbfc_deposits", "Deposits"),
+            ("nbfc_subordinated_liabilities", "Subordinated liabilities"),
+            ("nbfc_other_financial_liabilities", "Other financial liabilities"),
+        ]:
+            add(code, label, "Balance Sheet", "LIABILITY", "Financial liabilities")
+        for code, label in [
+            ("nbfc_current_tax_liabilities", "Current tax liabilities (net)"),
+            ("nbfc_provisions", "Provisions"),
+            ("nbfc_deferred_tax_liabilities", "Deferred tax liabilities (net)"),
+            ("nbfc_other_nonfinancial_liabilities", "Other non-financial liabilities"),
+        ]:
+            add(code, label, "Balance Sheet", "LIABILITY", "Non-financial liabilities")
+        add("nbfc_share_capital", "Equity share capital", "Balance Sheet", "EQUITY", "Equity")
+        add("nbfc_other_equity", "Other equity", "Balance Sheet", "EQUITY", "Equity")
+        for code, label, element in [
+            ("nbfc_interest_income", "Interest income", "INCOME"),
+            ("nbfc_dividend_income", "Dividend income", "INCOME"),
+            ("nbfc_fees_commission_income", "Fees and commission income", "INCOME"),
+            ("nbfc_net_gain_fair_value", "Net gain on fair value changes", "INCOME"),
+            ("nbfc_other_income", "Other income", "INCOME"),
+            ("nbfc_finance_costs", "Finance costs", "EXPENSE"),
+            ("nbfc_impairment", "Impairment on financial instruments", "EXPENSE"),
+            ("nbfc_employee_benefits", "Employee benefits expense", "EXPENSE"),
+            ("nbfc_depreciation", "Depreciation and amortisation expense", "EXPENSE"),
+            ("nbfc_other_expenses", "Other expenses", "EXPENSE"),
+            ("nbfc_tax", "Tax expense", "EXPENSE"),
+        ]:
+            add(code, label, "Statement of Profit and Loss", element, "Income and expenses")
+        return tuple(result)
+    raise ValueError(f"Unsupported Schedule III division: {division}")
+
+
+LAYOUTS = {division: _lines(division) for division in ("I", "II", "III")}
+
+
+def get_layout(division: str) -> tuple[PresentationLine, ...]:
+    try:
+        return LAYOUTS[division]
+    except KeyError as exc:
+        raise ValueError("Schedule III division must be I, II or III.") from exc
+
+
+def lines_for_element(division: str, statement_element: str) -> tuple[PresentationLine, ...]:
+    return tuple(
+        item for item in get_layout(division)
+        if item.element == statement_element
+    )
+
+
+def line_by_code(division: str, code: str) -> PresentationLine | None:
+    return next((item for item in get_layout(division) if item.code == code), None)
