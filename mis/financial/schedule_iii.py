@@ -313,8 +313,11 @@ def build_face_rows(statements, division: str, comparative_statements=None):
         prior_statements.profit_or_loss + prior_tax_expense if prior_statements else None,
         "Derived subtotal",
     )
-    for item in tax_lines:
-        add_face_line(item)
+    add_row(
+        "Statement of Profit and Loss", "Tax expense", "Tax expense",
+        tax_expense, prior_tax_expense if prior_statements else None,
+        "Derived from separately classified income-tax expense",
+    )
     add_row(
         "Statement of Profit and Loss", "Control totals", "Profit / (loss) for the period",
         statements.profit_or_loss,
