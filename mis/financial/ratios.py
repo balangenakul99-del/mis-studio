@@ -42,7 +42,7 @@ def analyse_ratios(
     approved_mappings: Mapping[str, Mapping[str, Any]],
 ) -> tuple[RatioResult, ...]:
     """Compute only ratios supported by classified TB data; never assume missing splits."""
-    revenue_codes = {"revenue_from_operations"}
+    revenue_codes = {"revenue_from_operations", "sales_returns"}
     revenue = _sum_classification(current, approved_mappings, revenue_codes)
     borrowings = _sum_classification(current, approved_mappings, {"borrowings"})
     finance_costs = _sum_classification(current, approved_mappings, {"finance_costs"})
