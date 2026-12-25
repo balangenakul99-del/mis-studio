@@ -10,6 +10,7 @@ import pandas as pd
 import streamlit as st
 
 from mis.importer.client_workbook import import_client_workbook
+from mis.financial.client_workbook import normalize_client_workbook_trial_balances
 from tools.generate_client_workbook import generate as generate_client_workbook
 
 
@@ -175,6 +176,80 @@ if client_result is not None:
             ]
             st.dataframe(pd.DataFrame(calculated_rows), width="stretch", hide_index=True)
 
+
+    st.divider()
+    st.subheader("Financial engine · Trial Balance integrity")
+    if not client_result.ready:
+        st.error("Financial normalisation is blocked because the client workbook has structural or typed validation errors. Resolve those errors and re-import before continuing.")
+    else:
+        tb_snapshots = normalize_client_workbook_trial_balances(client_result)
+        for snapshot in (tb_snapshots.current, tb_snapshots.comparative):
+            if snapshot is None:
+                continue
+            st.markdown(f"**{snapshot.schedule_name.replace('_', ' ')}**")
+            status_col, rows_col, excluded_col = st.columns(3)
+            status_col.metric("Normaliser status", snapshot.status.title())
+            rows_col.metric("Valid ledger rows", len(snapshot.rows))
+            excluded_col.metric("Excluded rows", snapshot.excluded_row_count)
+            control_rows = [
+                {
+                    "Stage": stage.title(),
+                    "Debit": str(totals.debit),
+                    "Credit": str(totals.credit),
+                    "Debit less Credit": str(totals.net_debit),
+                    "Balanced within ₹0.01": "Yes" if totals.balanced else "No",
+                    "Rows": totals.row_count,
+                }
+                for stage, totals in snapshot.totals.items()
+            ]
+            st.dataframe(pd.DataFrame(control_rows), width="stretch", hide_index=True)
+            st.caption(f"Source workbook SHA-256: {snapshot.source_file_sha256 or 'Unavailable'} · Source row numbers retained.")
+            if snapshot.findings:
+                finding_rows = [
+                    {
+                        "Severity": finding.severity,
+                        "Code": finding.code,
+                        "Sheet": finding.sheet,
+                        "Excel Row": finding.row,
+                        "Ledger": finding.ledger_name or "",
+                        "Finding": finding.message,
+                    }
+                    for finding in snapshot.findings
+                ]
+                st.dataframe(pd.DataFrame(finding_rows), width="stretch", hide_index=True)
+            else:
+                st.success("No Trial Balance integrity findings were identified.")
+            normalized_rows = [
+                {
+                    "Source Sheet": row.source_sheet,
+                    "Source Row": row.source_row,
+                    "Ledger Code": row.ledger_code or "",
+                    "Ledger Name": row.ledger_name,
+                    "Primary Group": row.primary_group or "",
+                    "MIS Group": row.mis_group or "",
+                    "Opening Debit": str(row.opening_debit),
+                    "Opening Credit": str(row.opening_credit),
+                    "Period Debit": str(row.period_debit),
+                    "Period Credit": str(row.period_credit),
+                    "Closing Debit": str(row.closing_debit),
+                    "Closing Credit": str(row.closing_credit),
+                    "Opening Net": str(row.opening_net),
+                    "Period Net": str(row.period_net),
+                    "Expected Closing Net": str(row.expected_closing_net),
+                    "Actual Closing Net": str(row.closing_net),
+                    "Rollforward Difference": str(row.rollforward_difference),
+                }
+                for row in snapshot.rows
+            ]
+            st.dataframe(pd.DataFrame(normalized_rows), width="stretch", hide_index=True)
+        if tb_snapshots.current is not None and tb_snapshots.current.status == "incomplete":
+            st.error("Current-period Trial Balance is incomplete. Downstream mapping and statement generation must remain blocked.")
+        elif tb_snapshots.current is not None and tb_snapshots.current.status == "review":
+            st.warning("Current-period Trial Balance is available for review only. Resolve or explicitly disposition the findings before downstream approval.")
+        elif tb_snapshots.current is not None:
+            st.success("Current-period Trial Balance passed the normaliser controls. Account mapping and financial statement approval are still separate steps.")
+        if tb_snapshots.comparative is None:
+            st.info("No comparative Trial Balance rows were supplied; no comparative snapshot has been inferred.")
     st.warning("Preview only: this milestone does not persist, approve, classify or reconcile client data. No records are written to a database.")
 
 st.divider()
