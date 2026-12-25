@@ -51,7 +51,7 @@ Ratios are suppressed when mapping exceptions remain. Zero denominators and miss
 The commentary engine flags:
 - Statement line movements meeting a 10% absolute comparative variance threshold;
 - New current-period balances where the comparative amount is nil;
-- Ratio movements greater than 0.05 units.
+- Ratio movements greater than 0.05 units; currency KPIs use a threshold of the greater of INR 1 or 5% of the comparative value.
 
 The wording asks the reviewer to investigate the movement. It does not infer causation, materiality, fraud, financial distress or whether a movement is favourable. The thresholds are transparent software defaults, not accounting or audit materiality.
 
