@@ -44,6 +44,7 @@ class FinancialStatementTests(unittest.TestCase):
         self.assertEqual(result.total_income, Decimal("1000"))
         self.assertEqual(result.total_expenses, Decimal("300"))
         self.assertEqual(result.profit_or_loss, Decimal("700"))
+        self.assertEqual(result.balance_sheet_difference, Decimal("-200"))
         self.assertEqual(len(result.exceptions), 1)
         self.assertFalse(result.final_ready)
 
