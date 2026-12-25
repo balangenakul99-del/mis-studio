@@ -384,7 +384,8 @@ def render_mapping_review(
         c.metric("Total equity", f"{profile['currency']} {statements.total_equity:,.2f}")
         d.metric("Profit / (loss)", f"{profile['currency']} {statements.profit_or_loss:,.2f}")
         st.metric("Balance Sheet difference", f"{profile['currency']} {statements.balance_sheet_difference:,.2f}")
-        if statements.final_ready and not face_warnings:
+        comparative_complete = comparative is None or not comparative.comparative.exceptions
+        if statements.final_ready and not face_warnings and comparative_complete:
             st.success("Draft mapping and statement controls pass. This is not a statutory sign-off.")
         else:
             st.warning("Draft is not ready: resolve unmapped/unapproved exceptions, invalid presentation lines, normaliser findings or balance-sheet differences.")
