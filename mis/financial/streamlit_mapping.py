@@ -180,7 +180,7 @@ def render_mapping_review(
     st.caption("Currency is a display label only. The app does not perform foreign-exchange conversion or automatic Schedule III rounding; source amounts and precision are retained.")
     if not st.session_state.get("mis_mapping_created"):
         st.subheader("2. Generate account mapping candidates")
-        st.caption("Review every suggested economic nature. No Schedule III line is assigned automatically.")
+        st.caption("Deterministic suggestions are prefilled as unapproved candidates. Reviewers can change each account individually; nothing is auto-approved.")
         rows = list(snapshot.rows)
         keys = [
             f"code:{row.ledger_code.strip().casefold()}" if row.ledger_code and row.ledger_code.strip()
@@ -190,38 +190,35 @@ def render_mapping_review(
         if len(keys) != len(set(keys)):
             st.error("Duplicate account keys were found in the Trial Balance. Resolve duplicate codes/names before creating mappings; rows are not merged.")
             return
-        with st.form("mis_create_mapping_candidates"):
-            selections = []
-            labels = {item.code: item.label for item in canonical_taxonomy}
-            for index, row in enumerate(rows):
-                suggestion = suggest_mapping(
-                    row.ledger_name, source_group=row.primary_group,
-                    closing_balance=row.closing_net,
-                )
-                options = _classification_options()
-                default = suggestion.classification_code if suggestion.classification_code in options else ""
-                st.markdown(f"**{row.ledger_name}**")
-                st.caption(
-                    f"Code: {row.ledger_code or '—'} · Group: {row.primary_group or '—'} · "
-                    f"Closing net: {row.closing_net} · Suggestion: {suggestion.rationale}"
-                )
-                selected = st.selectbox(
-                    "Economic nature", options, index=options.index(default),
-                    format_func=lambda code, names=labels: "— Needs manual classification —" if not code else names[code],
-                    key=f"mis_candidate_class_{index}",
-                )
-                selections.append((row, suggestion, selected))
-            create = st.form_submit_button("Create mapping candidates for all accounts")
-        if create:
+        suggestions = []
+        labels = {item.code: item.label for item in canonical_taxonomy}
+        for row in rows:
+            suggestion = suggest_mapping(
+                row.ledger_name, source_group=row.primary_group,
+                closing_balance=row.closing_net,
+            )
+            status = "Blocked" if suggestion.blocked else (
+                "Needs Review" if not suggestion.classification_code or suggestion.review_required else "Suggested"
+            )
+            suggestions.append((row, suggestion, status))
+        st.dataframe(pd.DataFrame([
+            {
+                "Account Code": row.ledger_code or "",
+                "Account Name": row.ledger_name,
+                "Suggested Economic Nature": labels.get(suggestion.classification_code, "Unclassified"),
+                "Confidence": suggestion.confidence,
+                "Initial Status": status,
+                "Reason": suggestion.rationale,
+            }
+            for row, suggestion, status in suggestions
+        ]), width="stretch", hide_index=True)
+        if st.button("Create all unapproved mapping candidates", type="primary", key="create_all_mapping_candidates"):
             path = _session_database()
-            for row, suggestion, selected in selections:
-                status = "Blocked" if suggestion.blocked else (
-                    "Needs Review" if not selected or suggestion.review_required else "Suggested"
-                )
+            for row, suggestion, status in suggestions:
                 create_mapping(
                     path, entity_id=profile["entity_id"], profile_id=profile["profile_id"],
                     source_account_name=row.ledger_name, source_account_code=row.ledger_code,
-                    source_group=row.primary_group, economic_nature_code=selected or None,
+                    source_group=row.primary_group, economic_nature_code=suggestion.classification_code,
                     mapping_status=status, confidence_score=suggestion.confidence,
                     suggestion_method="deterministic_rule" if suggestion.classification_code else "manual",
                     rule_id=suggestion.rule_id, rationale=suggestion.rationale,
@@ -237,95 +234,107 @@ def render_mapping_review(
         return
     reviewer = st.text_input("Reviewer identity", key="mis_mapping_reviewer")
     labels = {item.code: item.label for item in canonical_taxonomy}
-    for item in mappings:
-        with st.container(border=True):
-            st.markdown(f"**{item['source_account_name']}** · {item['source_account_code'] or 'No code'}")
-            st.caption(
-                f"Status: {item['mapping_status']} · Suggested classification: "
-                f"{labels.get(item['economic_nature_code'], 'Unclassified')} · Rule: {item['rule_id'] or 'Manual'}"
+    st.dataframe(pd.DataFrame([
+        {
+            "Account Code": item["source_account_code"] or "",
+            "Account Name": item["source_account_name"],
+            "Economic Nature": labels.get(item["economic_nature_code"], "Unclassified"),
+            "Presentation Line": (
+                line_by_code(division, item["presentation_line"]).label
+                if division and item["presentation_line"] and line_by_code(division, item["presentation_line"])
+                else item["presentation_line"] or ""
+            ),
+            "Current / Non-current": item["current_noncurrent"] or "",
+            "Status": item["mapping_status"],
+            "Reviewer": item["reviewer"] or "",
+        }
+        for item in mappings
+    ]), width="stretch", hide_index=True)
+    pending = [item for item in mappings if item["mapping_status"] in {"Suggested", "Needs Review", "Blocked"}]
+    if pending:
+        selected_id = st.selectbox(
+            "Choose one account to review",
+            options=[item["mapping_id"] for item in pending],
+            format_func=lambda mapping_id: next(
+                f"{item['source_account_name']} · {item['source_account_code'] or 'No code'} · {item['mapping_status']}"
+                for item in pending if item["mapping_id"] == mapping_id
+            ),
+            key="mis_selected_mapping_id",
+        )
+        item = next(row for row in pending if row["mapping_id"] == selected_id)
+        st.markdown(f"**Reviewing: {item['source_account_name']}**")
+        current = item["economic_nature_code"] or ""
+        options = _classification_options()
+        chosen = st.selectbox(
+            "Confirm / change economic nature", options,
+            index=options.index(current) if current in options else 0,
+            format_func=lambda code: "— Unclassified —" if not code else labels[code],
+            key=f"mis_edit_class_{item['mapping_id']}",
+        )
+        line_options = _mapping_line_options(division, chosen)
+        if division:
+            line_codes = [""] + [line.code for line in line_options]
+            line_labels = {line.code: line.label for line in line_options}
+            current_line = item["presentation_line"] or ""
+            selected_line = st.selectbox(
+                "Schedule III face line", line_codes,
+                index=line_codes.index(current_line) if current_line in line_codes else 0,
+                format_func=lambda code: "— Select after reviewing nature —" if not code else line_labels[code],
+                key=f"mis_line_{item['mapping_id']}",
             )
-            if item["mapping_status"] in {"Suggested", "Needs Review", "Blocked"}:
-                current = item["economic_nature_code"] or ""
-                options = _classification_options()
-                chosen = st.selectbox(
-                    "Confirm / change economic nature", options,
-                    index=options.index(current) if current in options else 0,
-                    format_func=lambda code, names=labels: "— Unclassified —" if not code else names[code],
-                    key=f"mis_edit_class_{item['mapping_id']}",
+            selected_layout_line = line_by_code(division, selected_line) if selected_line else None
+            current_noncurrent = selected_layout_line.current_noncurrent if selected_layout_line else None
+            if chosen and not line_options:
+                st.warning("No standard face-line suggestion exists for this classification in the selected division. Reclassify or handle it outside this standard layout.")
+        else:
+            selected_line = st.text_input(
+                "Management MIS presentation line",
+                value=item["presentation_line"] or "",
+                key=f"mis_line_{item['mapping_id']}",
+            )
+            current_noncurrent = None
+        note_group = st.text_input("Note group", value=item["note_group"] or "", key=f"mis_note_{item['mapping_id']}")
+        sub_note = st.text_input("Sub-note group", value=item["sub_note_group"] or "", key=f"mis_subnote_{item['mapping_id']}")
+        note = st.text_input("Review note / evidence checked", key=f"mis_review_note_{item['mapping_id']}")
+        left, middle, right = st.columns(3)
+        if left.button("Save classification and presentation", key=f"mis_save_{item['mapping_id']}"):
+            try:
+                update_mapping_candidate(
+                    db_path, item["mapping_id"], economic_nature_code=chosen or None,
+                    presentation_line=selected_line or None,
+                    note_group=note_group or None, sub_note_group=sub_note or None,
+                    current_noncurrent=current_noncurrent, reviewer=reviewer, reason=note,
                 )
-                line_options = _mapping_line_options(division, chosen)
-                if division:
-                    line_codes = [""] + [line.code for line in line_options]
-                    line_labels = {line.code: line.label for line in line_options}
-                    current_line = item["presentation_line"] or ""
-                    selected_line = st.selectbox(
-                        "Schedule III face line", line_codes,
-                        index=line_codes.index(current_line) if current_line in line_codes else 0,
-                        format_func=lambda code, names=line_labels: "— Select after reviewing nature —" if not code else names[code],
-                        key=f"mis_line_{item['mapping_id']}",
-                    )
-                    selected_layout_line = line_by_code(division, selected_line) if selected_line else None
-                    current_noncurrent = selected_layout_line.current_noncurrent if selected_layout_line else None
-                else:
-                    selected_line = st.text_input(
-                        "Management MIS presentation line",
-                        value=item["presentation_line"] or "",
-                        key=f"mis_line_{item['mapping_id']}",
-                    )
-                    current_noncurrent = None
-                note_group = st.text_input("Note group", value=item["note_group"] or "", key=f"mis_note_{item['mapping_id']}")
-                sub_note = st.text_input("Sub-note group", value=item["sub_note_group"] or "", key=f"mis_subnote_{item['mapping_id']}")
-                note = st.text_input(
-                    "Review note / evidence checked",
-                    key=f"mis_review_note_{item['mapping_id']}",
+                st.success("Classification and presentation change saved to the audit trail.")
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+        if middle.button("Approve mapping", type="primary", key=f"mis_approve_{item['mapping_id']}"):
+            try:
+                if division and not selected_line:
+                    raise ValueError("Select the Schedule III face line before approval.")
+                update_mapping_candidate(
+                    db_path, item["mapping_id"], economic_nature_code=chosen or None,
+                    presentation_line=selected_line or None,
+                    note_group=note_group or None, sub_note_group=sub_note or None,
+                    current_noncurrent=current_noncurrent, reviewer=reviewer, reason=note,
                 )
-                left, right = st.columns(2)
-                if left.button("Save classification and presentation", key=f"mis_save_{item['mapping_id']}"):
-                    try:
-                        update_mapping_candidate(
-                            db_path, item["mapping_id"], economic_nature_code=chosen or None,
-                            presentation_line=selected_line or None,
-                            note_group=note_group or None, sub_note_group=sub_note or None,
-                            current_noncurrent=current_noncurrent,
-                            reviewer=reviewer, reason=note,
-                        )
-                        st.success("Classification and presentation change saved to the audit trail.")
-                        st.rerun()
-                    except ValueError as exc:
-                        st.error(str(exc))
-                if right.button("Approve mapping", type="primary", key=f"mis_approve_{item['mapping_id']}"):
-                    try:
-                        if division and not selected_line:
-                            raise ValueError("Select the Schedule III face line before approval.")
-                        update_mapping_candidate(
-                            db_path, item["mapping_id"], economic_nature_code=chosen or None,
-                            presentation_line=selected_line or None,
-                            note_group=note_group or None, sub_note_group=sub_note or None,
-                            current_noncurrent=current_noncurrent,
-                            reviewer=reviewer, reason=note,
-                        )
-                        approve_mapping(
-                            db_path, item["mapping_id"], reviewer=reviewer,
-                            approval_note=note,
-                        )
-                        st.success("Mapping approved with presentation details.")
-                        st.rerun()
-                    except ValueError as exc:
-                        st.error(str(exc))
-                if st.button("Reject mapping", key=f"mis_reject_{item['mapping_id']}"):
-                    try:
-                        reject_mapping(db_path, item["mapping_id"], reviewer=reviewer, reason=note)
-                        st.rerun()
-                    except ValueError as exc:
-                        st.error(str(exc))
-            else:
-                line = line_by_code(division, item["presentation_line"]) if division and item["presentation_line"] else None
-                st.caption(
-                    f"Presentation: {line.label if line else item['presentation_line'] or '—'} · "
-                    f"Reviewer: {item['reviewer'] or '—'} · Note: {item['approval_note'] or '—'}"
+                approve_mapping(
+                    db_path, item["mapping_id"], reviewer=reviewer,
+                    approval_note=note,
                 )
-
-    mappings = list_mappings(db_path, profile["profile_id"])
+                st.success("Mapping approved with presentation details.")
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+        if right.button("Reject mapping", key=f"mis_reject_{item['mapping_id']}"):
+            try:
+                reject_mapping(db_path, item["mapping_id"], reviewer=reviewer, reason=note)
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+    else:
+        st.success("All mapping candidates have a final status.")
     approved = sum(1 for item in mappings if item["mapping_status"] == "Approved")
     st.metric("Approved mappings", approved)
     if approved:
