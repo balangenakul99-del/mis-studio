@@ -24,6 +24,10 @@ def create_mapping(
     suggestion_method: str | None = None,
     rule_id: str | None = None,
     rationale: str | None = None,
+    presentation_line: str | None = None,
+    note_group: str | None = None,
+    sub_note_group: str | None = None,
+    current_noncurrent: str | None = None,
 ) -> int:
     """Create a mapping candidate. Creation can never directly approve a mapping."""
     if mapping_status not in {"Suggested", "Needs Review", "Blocked"}:
@@ -55,7 +59,8 @@ def create_mapping(
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (account_id, profile_id, economic_nature_code,
              classification.statement_element if classification else None,
-             mapping_status, confidence_score, suggestion_method, rule_id, rationale),
+             mapping_status, confidence_score, suggestion_method, rule_id, rationale,
+             presentation_line, note_group, sub_note_group, current_noncurrent),
         ).lastrowid
         after = {
             "account_id": account_id, "profile_id": profile_id,
@@ -163,7 +168,7 @@ def list_mappings(database_path: str | Path, profile_id: int) -> list[dict[str, 
         rows = connection.execute(
             """SELECT m.mapping_id, m.mapping_version, m.economic_nature_code,
                       m.statement_element, m.presentation_line, m.note_group,
-                      m.sub_note_group, m.mapping_status, m.confidence_score,
+                      m.sub_note_group, m.current_noncurrent, m.mapping_status, m.confidence_score,
                       m.suggestion_method, m.rule_id, m.rationale, m.reviewer,
                       m.reviewed_at, a.source_account_code, a.source_account_name,
                       a.source_group, c.label AS classification_label,
@@ -188,7 +193,7 @@ def approved_mappings_for_statements(
         rows = connection.execute(
             """SELECT a.source_account_code, a.source_account_name,
                       m.economic_nature_code, m.mapping_status, m.presentation_line,
-                      m.note_group, m.sub_note_group
+                      m.note_group, m.sub_note_group, m.current_noncurrent
                FROM account_mappings m
                JOIN accounts a ON a.account_id=m.account_id
                JOIN reporting_profiles p ON p.profile_id=m.profile_id
@@ -207,6 +212,7 @@ def approved_mappings_for_statements(
                 "presentation_line": row["presentation_line"],
                 "note_group": row["note_group"],
                 "sub_note_group": row["sub_note_group"],
+                "current_noncurrent": row["current_noncurrent"],
             }
             for row in rows
         }
@@ -219,6 +225,10 @@ def update_mapping_candidate(
     economic_nature_code: str | None,
     reviewer: str,
     reason: str,
+    presentation_line: str | None = None,
+    note_group: str | None = None,
+    sub_note_group: str | None = None,
+    current_noncurrent: str | None = None,
 ) -> None:
     """Change a non-final candidate classification and preserve before/after audit evidence."""
     if not reviewer or not reviewer.strip() or not reason or not reason.strip():
@@ -231,7 +241,8 @@ def update_mapping_candidate(
     )
     with connect_database(database_path) as connection:
         row = connection.execute(
-            """SELECT mapping_status, economic_nature_code, statement_element
+            """SELECT mapping_status, economic_nature_code, statement_element,
+                      presentation_line, note_group, sub_note_group, current_noncurrent
                FROM account_mappings WHERE mapping_id=?""",
             (mapping_id,),
         ).fetchone()
@@ -243,21 +254,29 @@ def update_mapping_candidate(
             "mapping_status": row["mapping_status"],
             "economic_nature_code": row["economic_nature_code"],
             "statement_element": row["statement_element"],
+            "presentation_line": row["presentation_line"],
+            "note_group": row["note_group"],
+            "sub_note_group": row["sub_note_group"],
+            "current_noncurrent": row["current_noncurrent"],
         }
         connection.execute(
             """UPDATE account_mappings
                SET economic_nature_code=?, statement_element=?, mapping_status=?,
+                   presentation_line=?, note_group=?, sub_note_group=?, current_noncurrent=?,
                    reviewer=?, reviewed_at=CURRENT_TIMESTAMP, approval_note=NULL,
                    change_reason=?
                WHERE mapping_id=?""",
             (economic_nature_code,
              classification.statement_element if classification else None,
-             status, reviewer.strip(), reason.strip(), mapping_id),
+             status, presentation_line, note_group, sub_note_group, current_noncurrent,
+             reviewer.strip(), reason.strip(), mapping_id),
         )
         after = {
             "mapping_status": status,
             "economic_nature_code": economic_nature_code,
             "statement_element": classification.statement_element if classification else None,
+            "presentation_line": presentation_line, "note_group": note_group,
+            "sub_note_group": sub_note_group, "current_noncurrent": current_noncurrent,
             "reviewer": reviewer.strip(),
         }
         connection.execute(
