@@ -35,6 +35,7 @@ class FinancialStatementWorkflowTests(unittest.TestCase):
                     "Ledger Code": "300", "Ledger Name": "Share Capital", "Opening Debit": "0", "Opening Credit": "1000", "Period Debit": "0", "Period Credit": "0", "Closing Debit": "0", "Closing Credit": "1000"}},
             ]
             snapshot = normalize_trial_balance(source_rows)
+            self.assertEqual(snapshot.status, "ready", [(item.code, item.message) for item in snapshot.findings])
             mapping_ids = []
             for code, name, classification in [
                 ("100", "Cash", "cash_and_bank"),
