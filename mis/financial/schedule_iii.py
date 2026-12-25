@@ -275,6 +275,7 @@ _CLASSIFICATION_LINE_CODES = {
     "property_plant_equipment": {"I": ("ppe",), "II": ("ppe",), "III": ("nbfc_ppe",)},
     "intangible_assets": {"I": ("intangibles", "goodwill", "intangibles_development"), "II": ("intangibles", "goodwill", "intangibles_development"), "III": ("nbfc_intangibles", "nbfc_goodwill", "nbfc_intangibles_development")},
     "investments": {"I": ("noncurrent_investments", "current_investments"), "II": ("noncurrent_investments", "current_investments"), "III": ("nbfc_investments",)},
+    "loans_and_advances": {"I": ("noncurrent_loans", "current_loans"), "II": ("noncurrent_loans", "current_loans"), "III": ("nbfc_loans",)},
     "other_assets": {"I": ("other_noncurrent_assets", "other_financial_assets", "other_current_assets", "current_tax_assets", "deferred_tax_assets"), "II": ("other_noncurrent_assets", "other_financial_assets", "other_current_assets", "current_tax_assets", "deferred_tax_assets"), "III": ("nbfc_other_financial_assets", "nbfc_other_nonfinancial_assets", "nbfc_current_tax_assets", "nbfc_deferred_tax_assets", "nbfc_investment_property")},
     "accumulated_depreciation": {"I": ("ppe", "intangibles"), "II": ("ppe", "intangibles"), "III": ("nbfc_ppe", "nbfc_intangibles")},
     "trade_payables": {"I": ("trade_payables",), "II": ("trade_payables",), "III": ("nbfc_trade_payables",)},
