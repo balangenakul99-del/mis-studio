@@ -1,0 +1,169 @@
+"""Excel and PDF export for draft MIS financial reports."""
+from __future__ import annotations
+
+from io import BytesIO
+from decimal import Decimal
+from typing import Iterable
+
+import pandas as pd
+from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
+from openpyxl.utils import get_column_letter
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+
+
+def _money(value):
+    return float(value) if isinstance(value, Decimal) else value
+
+
+def _line_rows(lines):
+    return [
+        {
+            "Particulars": line.presentation_line,
+            "Note Group": line.note_group or "",
+            "Sub-note Group": line.sub_note_group or "",
+            "Current / Non-current": line.current_noncurrent or "",
+            "Amount": _money(line.amount),
+            "Ledger Count": line.account_count,
+        }
+        for line in lines
+    ]
+
+
+def build_report_frames(
+    statements,
+    *,
+    comparative=None,
+    ratios=(),
+    commentary=(),
+):
+    summary = pd.DataFrame([
+        {"Metric": "Total assets", "Amount": _money(statements.total_assets)},
+        {"Metric": "Total liabilities", "Amount": _money(statements.total_liabilities)},
+        {"Metric": "Total equity", "Amount": _money(statements.total_equity)},
+        {"Metric": "Revenue / total income", "Amount": _money(statements.total_income)},
+        {"Metric": "Total expenses", "Amount": _money(statements.total_expenses)},
+        {"Metric": "Profit / (loss)", "Amount": _money(statements.profit_or_loss)},
+        {"Metric": "Balance Sheet difference", "Amount": _money(statements.balance_sheet_difference)},
+        {"Metric": "Draft readiness", "Amount": "Ready for professional review" if statements.final_ready else "Not ready — exceptions / controls open"},
+    ])
+    balance_sheet = pd.DataFrame(_line_rows(statements.balance_sheet))
+    profit_loss = pd.DataFrame(_line_rows(statements.profit_and_loss))
+    comparative_frame = pd.DataFrame([
+        {
+            "Statement": line.statement, "Particulars": line.presentation_line,
+            "Note Group": line.note_group or "", "Sub-note Group": line.sub_note_group or "",
+            "Current Period": _money(line.current_amount),
+            "Previous Period": _money(line.comparative_amount),
+            "Variance": _money(line.variance),
+            "Variance %": _money(line.variance_percent * Decimal("1")) if line.variance_percent is not None else None,
+        }
+        for line in (comparative.lines if comparative else ())
+    ])
+    ratios_frame = pd.DataFrame([
+        {"Ratio / KPI": r.label, "Current": _money(r.current_value),
+         "Comparative": _money(r.comparative_value), "Unit": r.unit,
+         "Formula": r.formula, "Interpretation": r.interpretation, "Status": r.status}
+        for r in ratios
+    ])
+    exceptions = pd.DataFrame([
+        {"Ledger Code": item.ledger_code or "", "Ledger Name": item.ledger_name,
+         "Source Sheet": item.source_sheet, "Source Row": item.source_row,
+         "Closing Net": _money(item.closing_net), "Reason": item.reason}
+        for item in statements.exceptions
+    ])
+    commentary_frame = pd.DataFrame({"Observation": list(commentary)})
+    return {
+        "Summary": summary, "Balance Sheet": balance_sheet,
+        "Profit and Loss": profit_loss, "Comparatives": comparative_frame,
+        "Ratios": ratios_frame, "Commentary": commentary_frame,
+        "Exceptions": exceptions,
+    }
+
+
+def export_excel(frames: dict[str, pd.DataFrame], *, entity: str, period: str, profile: str) -> bytes:
+    output = BytesIO()
+    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+        for name, frame in frames.items():
+            (frame if not frame.empty else pd.DataFrame({"Information": ["No rows available"]})).to_excel(
+                writer, sheet_name=name[:31], index=False, startrow=4
+            )
+        workbook = writer.book
+        for ws in workbook.worksheets:
+            ws["A1"] = entity or "Entity not supplied"
+            ws["A2"] = period or "Reporting period not supplied"
+            ws["A3"] = f"{profile} | DRAFT — NOT FOR FILING"
+            ws["A1"].font = Font(bold=True, size=14, color="17365D")
+            ws["A2"].font = Font(italic=True, color="666666")
+            ws["A3"].font = Font(bold=True, color="C00000")
+            for cell in ws[5]:
+                cell.font = Font(bold=True, color="FFFFFF")
+                cell.fill = PatternFill("solid", fgColor="1F4E78")
+                cell.alignment = Alignment(wrap_text=True, vertical="center")
+            ws.freeze_panes = "A6"
+            ws.auto_filter.ref = ws.dimensions
+            for column in ws.columns:
+                letter = get_column_letter(column[0].column)
+                max_length = max((len(str(cell.value or "")) for cell in column[:80]), default=10)
+                ws.column_dimensions[letter].width = min(max(max_length + 2, 12), 48)
+            for row in ws.iter_rows(min_row=6):
+                for cell in row:
+                    if isinstance(cell.value, (int, float)):
+                        cell.number_format = '#,##0.00;[Red](#,##0.00);-'
+    output.seek(0)
+    return output.getvalue()
+
+
+def export_pdf(
+    frames: dict[str, pd.DataFrame],
+    *,
+    entity: str,
+    period: str,
+    profile: str,
+) -> bytes:
+    output = BytesIO()
+    doc = SimpleDocTemplate(
+        output, pagesize=landscape(A4), rightMargin=12*mm, leftMargin=12*mm,
+        topMargin=14*mm, bottomMargin=14*mm,
+        title=f"MIS Draft Report - {entity}",
+        author="MIS Studio",
+    )
+    styles = getSampleStyleSheet()
+    title = ParagraphStyle("ReportTitle", parent=styles["Title"], alignment=TA_CENTER, fontSize=17, leading=20)
+    subtitle = ParagraphStyle("Subtitle", parent=styles["Normal"], alignment=TA_CENTER, fontSize=9, leading=12)
+    section = ParagraphStyle("Section", parent=styles["Heading2"], fontSize=12, leading=14, spaceBefore=8, spaceAfter=5)
+    body = ParagraphStyle("SmallBody", parent=styles["BodyText"], fontSize=8, leading=10)
+    story = [
+        Paragraph("MIS Studio — Draft Financial Report", title),
+        Paragraph(f"{entity or 'Entity not supplied'} | {period or 'Reporting period not supplied'}", subtitle),
+        Paragraph(f"{profile} | DRAFT — NOT FOR FILING OR SIGN-OFF", subtitle),
+        Spacer(1, 8),
+    ]
+    for sheet, frame in frames.items():
+        story.append(Paragraph(sheet, section))
+        if frame.empty:
+            story.append(Paragraph("No rows available.", body))
+            continue
+        data = [[Paragraph(str(col), body) for col in frame.columns]]
+        for row in frame.itertuples(index=False, name=None):
+            data.append([Paragraph(str(value if value is not None else ""), body) for value in row])
+        widths = [max(24*mm, (landscape(A4)[0] - 30*mm) / max(len(frame.columns), 1))] * len(frame.columns)
+        table = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#1F4E78")),
+            ("TEXTCOLOR", (0,0), (-1,0), colors.white),
+            ("GRID", (0,0), (-1,-1), 0.25, colors.HexColor("#B7C9D6")),
+            ("VALIGN", (0,0), (-1,-1), "TOP"),
+            ("FONTSIZE", (0,0), (-1,-1), 7),
+            ("LEFTPADDING", (0,0), (-1,-1), 4),
+            ("RIGHTPADDING", (0,0), (-1,-1), 4),
+        ]))
+        story.append(table)
+        story.append(Spacer(1, 5))
+    doc.build(story)
+    output.seek(0)
+    return output.getvalue()
