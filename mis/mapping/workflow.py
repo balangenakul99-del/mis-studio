@@ -210,3 +210,60 @@ def approved_mappings_for_statements(
             }
             for row in rows
         }
+
+
+def update_mapping_candidate(
+    database_path: str | Path,
+    mapping_id: int,
+    *,
+    economic_nature_code: str | None,
+    reviewer: str,
+    reason: str,
+) -> None:
+    """Change a non-final candidate classification and preserve before/after audit evidence."""
+    if not reviewer or not reviewer.strip() or not reason or not reason.strip():
+        raise ValueError("Reviewer identity and a substantive change reason are required.")
+    classification = CLASSIFICATION_BY_CODE.get(economic_nature_code) if economic_nature_code else None
+    if economic_nature_code and classification is None:
+        raise ValueError("Unknown economic-nature classification.")
+    status = "Blocked" if classification and classification.mandatory_review else (
+        "Suggested" if classification else "Needs Review"
+    )
+    with connect_database(database_path) as connection:
+        row = connection.execute(
+            """SELECT mapping_status, economic_nature_code, statement_element
+               FROM account_mappings WHERE mapping_id=?""",
+            (mapping_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("Mapping does not exist.")
+        if row["mapping_status"] not in {"Suggested", "Needs Review", "Blocked"}:
+            raise ValueError("Only non-final mapping candidates can be reclassified.")
+        before = {
+            "mapping_status": row["mapping_status"],
+            "economic_nature_code": row["economic_nature_code"],
+            "statement_element": row["statement_element"],
+        }
+        connection.execute(
+            """UPDATE account_mappings
+               SET economic_nature_code=?, statement_element=?, mapping_status=?,
+                   reviewer=?, reviewed_at=CURRENT_TIMESTAMP, approval_note=NULL,
+                   change_reason=?
+               WHERE mapping_id=?""",
+            (economic_nature_code,
+             classification.statement_element if classification else None,
+             status, reviewer.strip(), reason.strip(), mapping_id),
+        )
+        after = {
+            "mapping_status": status,
+            "economic_nature_code": economic_nature_code,
+            "statement_element": classification.statement_element if classification else None,
+            "reviewer": reviewer.strip(),
+        }
+        connection.execute(
+            """INSERT INTO mapping_audit_events
+               (mapping_id, event_type, actor, before_json, after_json, reason)
+               VALUES (?, 'CLASSIFICATION_CHANGED', ?, ?, ?, ?)""",
+            (mapping_id, reviewer.strip(), json.dumps(before, sort_keys=True),
+             json.dumps(after, sort_keys=True), reason.strip()),
+        )
