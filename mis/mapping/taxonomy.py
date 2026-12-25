@@ -25,6 +25,7 @@ canonical_taxonomy: Final[tuple[Classification, ...]] = (
     Classification("property_plant_equipment", "Property, plant and equipment", "ASSET", "DEBIT", requires_supplementary_data=True),
     Classification("intangible_assets", "Intangible assets", "ASSET", "DEBIT", requires_supplementary_data=True),
     Classification("investments", "Investments", "ASSET", "DEBIT"),
+    Classification("loans_and_advances", "Loans and advances", "ASSET", "DEBIT", requires_supplementary_data=True),
     Classification("other_assets", "Other assets", "ASSET", "DEBIT"),
     Classification("accumulated_depreciation", "Accumulated depreciation / amortisation", "CONTRA_ASSET", "CREDIT", contra_account=True),
     Classification("trade_payables", "Trade payables", "LIABILITY", "CREDIT", requires_supplementary_data=True),
