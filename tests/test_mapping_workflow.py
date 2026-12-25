@@ -38,6 +38,8 @@ class MappingWorkflowTests(unittest.TestCase):
             economic_nature_code=code, mapping_status=status,
             confidence_score=0.98, suggestion_method="exact",
             rule_id="exact.normalized_name", rationale="Deterministic suggestion.",
+            presentation_line="cash_equivalents" if code == "cash_and_bank" else None,
+            current_noncurrent="Current" if code == "cash_and_bank" else None,
         )
 
     def test_creation_never_allows_direct_approval(self):
@@ -144,6 +146,19 @@ class MappingWorkflowTests(unittest.TestCase):
         exported = approved_mappings_for_statements(self.db, self.profile_id)
         self.assertEqual(exported["code:100"]["current_noncurrent"], "Current")
         self.assertEqual(exported["code:100"]["presentation_line"], "short_borrowings")
+
+
+    def test_schedule_iii_approval_requires_valid_face_line(self):
+        mapping_id = create_mapping(
+            self.db, entity_id=self.entity_id, profile_id=self.profile_id,
+            source_account_name="Cash without face line", source_account_code="999",
+            economic_nature_code="cash_and_bank",
+        )
+        with self.assertRaisesRegex(ValueError, "presentation line"):
+            approve_mapping(
+                self.db, mapping_id, reviewer="Reviewer E",
+                approval_note="Reviewed but presentation line not selected.",
+            )
 
 
 if __name__ == "__main__":
