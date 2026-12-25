@@ -333,6 +333,7 @@ def render_mapping_review(
             snapshot, approved_map,
             reporting_profile=profile["presentation"], profile_confirmed=True,
         )
+        face_warnings = ()
         comparative = None
         if comparative_snapshot is not None:
             if comparative_snapshot.status == "ready":
@@ -350,15 +351,16 @@ def render_mapping_review(
                 )
         else:
             st.info("No comparative Trial Balance supplied. Comparative columns and average-balance ratios are unavailable.")
-            if division and not profile.get("first_financial_statements"):
-                face_warnings = tuple(face_warnings) + (
-                    "Schedule III comparative figures are missing. This exception applies only to the first financial statements laid before the company after incorporation; confirm the first-financial-statements status or provide the immediately preceding period.",
-                )
+
+        if division and comparative is None and not profile.get("first_financial_statements"):
+            face_warnings = (
+                "Schedule III comparative figures are missing. The exception applies only to the first financial statements laid before the company after incorporation; confirm the first-financial-statements status or provide the immediately preceding period.",
+            )
 
         face_rows = []
-        face_warnings = ()
         if division:
-            face_rows, face_warnings = build_face_rows(statements, division, comparative)
+            face_rows, layout_warnings = build_face_rows(statements, division, comparative)
+            face_warnings = tuple(face_warnings) + tuple(layout_warnings)
             st.subheader(f"4. Schedule III Division {division} — draft face presentation")
             if face_warnings:
                 for warning in face_warnings:
