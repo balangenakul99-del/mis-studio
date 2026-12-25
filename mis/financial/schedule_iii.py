@@ -208,8 +208,11 @@ def build_face_rows(statements, division: str, comparative_statements=None):
     valid_codes = {item.code for item in layout}
     for line in current_lines:
         current_by_code[line.presentation_line] = current_by_code.get(line.presentation_line, Decimal("0")) + line.amount
-        if line.note_group:
-            notes_by_code.setdefault(line.presentation_line, set()).add(line.note_group)
+        if line.note_group or line.sub_note_group:
+            note_label = " / ".join(
+                value for value in (line.note_group, line.sub_note_group) if value
+            )
+            notes_by_code.setdefault(line.presentation_line, set()).add(note_label)
         if line.presentation_line not in valid_codes:
             warnings.append(
                 f"{line.label} is mapped to '{line.presentation_line}', which is not a line in Schedule III Division {division}."
@@ -232,7 +235,7 @@ def build_face_rows(statements, division: str, comparative_statements=None):
             rows.append({
                 "Statement": item.statement, "Section": item.section,
                 "Particulars": item.label,
-                "Note": "; ".join(sorted(notes_by_code.get(item.code, set()))),
+                "Note / sub-note": "; ".join(sorted(notes_by_code.get(item.code, set()))),
                 "Current Period": current,
                 "Previous Period": prior if comparative_statements else None,
                 "Line Code": item.code,
