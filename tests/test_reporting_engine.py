@@ -165,5 +165,21 @@ class ReportingEngineTests(unittest.TestCase):
         self.assertIn("Commentary", frames)
 
 
+    def test_division_i_and_ii_face_order_is_distinct(self):
+        statements = build_financial_statements(
+            self.current, self.mappings,
+            reporting_profile="Schedule III Division II", profile_confirmed=True,
+        )
+        division_i, warnings_i = build_face_rows(statements, "I")
+        division_ii, warnings_ii = build_face_rows(statements, "II")
+        i_codes = [row["Line Code"] for row in division_i]
+        ii_codes = [row["Line Code"] for row in division_ii]
+        self.assertLess(i_codes.index("derived_total_equity_and_liabilities"), i_codes.index("derived_total_assets"))
+        self.assertLess(ii_codes.index("derived_total_assets"), ii_codes.index("derived_current_period_profit___loss_—_presentation_only") if "derived_current_period_profit___loss_—_presentation_only" in ii_codes else ii_codes.index("share_capital"))
+        self.assertEqual(warnings_i, ())
+        self.assertEqual(warnings_ii, ())
+        self.assertIn("derived_tax_expense", ii_codes)
+
+
 if __name__ == "__main__":
     unittest.main()
