@@ -14,7 +14,13 @@ def generate_commentary(
     ratios: tuple[RatioResult, ...],
 ) -> tuple[str, ...]:
     observations: list[str] = []
-    if comparative is not None:
+    if comparative is not None and (
+        comparative.current.exceptions or comparative.comparative.exceptions
+    ):
+        observations.append(
+            "Comparative movement commentary is withheld because one or both periods contain unmapped or unapproved account exceptions."
+        )
+    elif comparative is not None:
         for line in comparative.lines:
             if line.comparative_amount == ZERO:
                 if line.current_amount != ZERO:
