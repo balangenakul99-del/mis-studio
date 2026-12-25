@@ -175,7 +175,7 @@ class ReportingEngineTests(unittest.TestCase):
         i_codes = [row["Line Code"] for row in division_i]
         ii_codes = [row["Line Code"] for row in division_ii]
         self.assertLess(i_codes.index("derived_total_equity_and_liabilities"), i_codes.index("derived_total_assets"))
-        self.assertLess(ii_codes.index("derived_total_assets"), ii_codes.index("derived_current_period_profit___loss_—_presentation_only") if "derived_current_period_profit___loss_—_presentation_only" in ii_codes else ii_codes.index("share_capital"))
+        self.assertLess(ii_codes.index("derived_total_assets"), ii_codes.index("share_capital"))
         self.assertEqual(warnings_i, ())
         self.assertEqual(warnings_ii, ())
         self.assertIn("derived_tax_expense", ii_codes)
