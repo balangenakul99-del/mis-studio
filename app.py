@@ -19,10 +19,10 @@ st.set_page_config(page_title="MIS Studio", page_icon="📊", layout="wide")
 
 st.title("MIS Studio")
 st.caption("Professional management reporting · Client workbook validation and Trial Balance integrity review")
-st.info("Phase 3.1 · Trial Balance normalisation is integrated with the client workbook importer. No figures are automatically corrected, account mappings are not approved, and no statutory conclusions are generated.")
+st.info("Phase 3.2 · Trial Balance normalisation, governed account mapping and draft financial statement previews are integrated. Suggestions are never auto-approved; statutory conclusions and sign-off are not generated.")
 
 st.header("Client Data Collection Workbook")
-st.caption("Read-only validation and preview of MIS_CLIENT_INPUT_V1 workbooks. The uploaded workbook is not modified and no client data is saved.")
+st.caption("Validation and preview of MIS_CLIENT_INPUT_V1 workbooks. The uploaded workbook is not modified. If you opt into mapping review, ledger identifiers and mapping decisions are held in a temporary session database; they are not written to a permanent application database.")
 
 @st.cache_data
 def get_base_client_workbook():
