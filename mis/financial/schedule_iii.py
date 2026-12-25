@@ -196,8 +196,11 @@ def build_face_rows(statements, division: str, comparative_statements=None):
     rows = []
     current_by_code = {}
     prior_by_code = {}
+    notes_by_code = {}
     for line in (*statements.balance_sheet, *statements.profit_and_loss):
         current_by_code[line.presentation_line] = current_by_code.get(line.presentation_line, 0) + line.amount
+        if line.note_group:
+            notes_by_code.setdefault(line.presentation_line, set()).add(line.note_group)
         if line.presentation_line not in {item.code for item in layout}:
             warnings.append(
                 f"{line.label} is mapped to '{line.presentation_line}', which is not a line in Schedule III Division {division}."
@@ -213,7 +216,8 @@ def build_face_rows(statements, division: str, comparative_statements=None):
         if amount or prior:
             rows.append({
                 "Statement": item.statement, "Section": item.section,
-                "Particulars": item.label, "Note": "",
+                "Particulars": item.label,
+                "Note": "; ".join(sorted(notes_by_code.get(item.code, set()))),
                 "Current Period": amount,
                 "Previous Period": prior if comparative_statements else None,
                 "Line Code": item.code,
