@@ -120,22 +120,28 @@ def build_report_frames(
                 "Reviewer Status": "Pending",
                 "Reviewer Comments": "",
             })
-    ratio_source_codes = {
-        "net_profit_margin": {"revenue_from_operations", "sales_returns", "cost_of_materials", "employee_benefits", "finance_costs", "other_expenses", "income_tax_expense"},
-        "debt_equity": {"borrowings", "share_capital", "reserves_surplus"},
-        "return_on_assets": {"cash_and_bank", "inventory", "trade_receivables", "property_plant_equipment", "borrowings", "share_capital", "reserves_surplus"},
-        "asset_turnover": {"revenue_from_operations", "sales_returns", "cash_and_bank", "inventory", "trade_receivables", "property_plant_equipment"},
-        "interest_coverage": {"finance_costs", "income_tax_expense"},
-        "current_ratio": {line.classification_code for line in statements.balance_sheet},
-        "working_capital": {line.classification_code for line in statements.balance_sheet},
-        "expense_to_revenue": {"revenue_from_operations", "sales_returns", "cost_of_materials", "employee_benefits", "finance_costs", "other_expenses", "income_tax_expense"},
+    ratio_source_statements = {
+        "net_profit_margin": {"Statement of Profit and Loss"},
+        "debt_equity": {"Balance Sheet"},
+        "return_on_assets": {"Balance Sheet", "Statement of Profit and Loss"},
+        "asset_turnover": {"Balance Sheet", "Statement of Profit and Loss"},
+        "interest_coverage": {"Statement of Profit and Loss"},
+        "current_ratio": {"Balance Sheet"},
+        "working_capital": {"Balance Sheet"},
+        "expense_to_revenue": {"Statement of Profit and Loss"},
     }
     for ratio in ratios:
         refs = sorted({
             ref for line in statement_lines
-            if line.classification_code in ratio_source_codes.get(ratio.code, set())
+            if line.statement in ratio_source_statements.get(ratio.code, set())
             for ref in line.source_refs
         })
+        if comparative is not None:
+            refs.extend(
+                ref for line in (*comparative.comparative.balance_sheet, *comparative.comparative.profit_and_loss)
+                if line.statement in ratio_source_statements.get(ratio.code, set())
+                for ref in line.source_refs
+            )
         evidence_rows.append({
             "Type": "Calculated fact",
             "Observation / Metric": ratio.label,
@@ -159,7 +165,7 @@ def build_report_frames(
             if ratio.label in observation:
                 refs.extend(
                     ref for line in statement_lines
-                    if line.classification_code in ratio_source_codes.get(ratio.code, set())
+                    if line.statement in ratio_source_statements.get(ratio.code, set())
                     for ref in line.source_refs
                 )
                 rule = ratio.formula + " | Commentary threshold: change greater than 5% (or 1 currency unit minimum for currency KPIs)."
