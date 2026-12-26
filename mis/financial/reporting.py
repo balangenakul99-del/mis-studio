@@ -21,6 +21,13 @@ def _money(value):
     return float(value) if isinstance(value, Decimal) else value
 
 
+def _excel_safe_value(value):
+    """Keep untrusted text from becoming an executable Excel formula."""
+    if isinstance(value, str) and value.startswith("="):
+        return "'" + value
+    return value
+
+
 def _line_rows(lines):
     return [
         {
@@ -212,7 +219,7 @@ def export_excel(frames: dict[str, pd.DataFrame], *, entity: str, period: str, p
         for name, frame in frames.items():
             export_frame = frame.copy()
             for column in export_frame.columns:
-                export_frame[column] = export_frame[column].map(_money)
+                export_frame[column] = export_frame[column].map(lambda value: _excel_safe_value(_money(value)))
             (export_frame if not export_frame.empty else pd.DataFrame({"Information": ["No rows available"]})).to_excel(
                 writer, sheet_name=name[:31], index=False, startrow=4
             )
