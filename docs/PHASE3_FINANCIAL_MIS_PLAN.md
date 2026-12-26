@@ -38,6 +38,14 @@ Convert validated, source-preserved financial data into governed financial class
 - Missing data must remain missing; blank, zero, unavailable and not applicable are distinct.
 - Draft previews may show warnings, but critical unresolved mappings block final statement outputs.
 
+**Implementation update (in progress):**
+- Statement lines now retain source sheet/row references from each contributing Trial Balance row.
+- Comparative lines retain separate current and comparative source references.
+- Excel/PDF reporting now includes an Evidence & Review schedule with calculation/rule, period, source references, management explanation field, reviewer status and reviewer comments.
+- Reviewer status defaults to Pending. Reviewer fields are blank and are not inferred by the system.
+- The current review schedule is an exportable/manual review surface; persistence of reviewer decisions in the application is not yet implemented.
+- CI and regression checks are required before this workstream is marked complete.
+
 ## Non-negotiable controls
 
 - Local-first, free-first; Python standard library / existing dependencies only unless approved.
