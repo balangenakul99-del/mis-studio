@@ -11,6 +11,10 @@ from mis.financial.commentary import generate_commentary
 from mis.financial.comparative import build_comparative_statements
 from mis.financial.ratios import analyse_ratios
 from mis.financial.reporting import build_report_frames, export_excel, export_pdf
+from mis.financial.review_store import (
+    REVIEW_FIELDS, default_review_database_path, load_review_decisions,
+    make_review_key, save_review_decisions,
+)
 from mis.financial.schedule_iii import (
     build_face_rows, line_by_code, lines_for_classification,
 )
@@ -457,8 +461,33 @@ def render_mapping_review(
         if face_rows:
             frames["Schedule III Face"] = pd.DataFrame(face_rows)
         st.subheader("6. Evidence & Review")
-        st.caption("Each calculated line and rule-based observation carries its source row references, formula/rule, and blank reviewer fields. Reviewer status defaults to Pending; management explanations and comments are not generated or inferred.")
-        st.dataframe(frames["Evidence & Review"], width="stretch", hide_index=True)
+        st.caption("Reviewer decisions are saved in a local SQLite database (ignored by Git). Calculated values, formulas and source references are read-only; only management explanation, reviewer status and reviewer comments are editable.")
+        evidence = frames["Evidence & Review"].copy()
+        evidence.insert(0, "Review Key", [
+            make_review_key(profile["entity"], period, row)
+            for row in evidence.to_dict("records")
+        ])
+        saved = load_review_decisions(
+            default_review_database_path(), evidence["Review Key"].tolist(),
+        )
+        for index, row in evidence.iterrows():
+            decision = saved.get(row["Review Key"], {})
+            for field in REVIEW_FIELDS:
+                evidence.at[index, field] = decision.get(field, row[field])
+        edited_evidence = st.data_editor(
+            evidence, width="stretch", hide_index=True, num_rows="fixed",
+            disabled=[column for column in evidence.columns if column not in REVIEW_FIELDS],
+            column_config={"Review Key": None},
+            key=f"mis_evidence_review_{profile['entity']}_{period}",
+        )
+        if st.button("Save reviewer decisions", type="primary", key="save_mis_reviewer_decisions"):
+            saved_count = save_review_decisions(
+                default_review_database_path(),
+                entity=profile["entity"], period=period,
+                rows=edited_evidence.to_dict("records"),
+            )
+            st.success(f"Saved {saved_count} reviewer decision(s) locally.")
+        frames["Evidence & Review"] = edited_evidence.drop(columns=["Review Key"])
         st.subheader("7. Download draft reports")
         st.caption("Exports include control totals, comparative analysis, ratios, commentary, source evidence and review fields. They remain draft outputs.")
         excel_bytes = export_excel(
