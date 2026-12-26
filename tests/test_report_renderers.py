@@ -54,6 +54,21 @@ class ReportRendererTests(unittest.TestCase):
             self.assertIn("Revenue", text)
             self.assertIn(self.package.context.report_run_id, text)
 
+    def test_word_tables_fit_the_declared_landscape_page_width(self):
+        payload = render_word(build_report_package(self.package.context, {
+            "Wide detail": pd.DataFrame([{f"Column {index}": index for index in range(12)}]),
+        }))
+        with ZipFile(BytesIO(payload)) as archive:
+            document = ElementTree.fromstring(archive.read("word/document.xml"))
+        namespace = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+        for table in document.findall(".//w:tbl", namespace):
+            widths = [
+                int(cell_width.attrib["{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w"])
+                for cell_width in table.findall(".//w:tcW", namespace)
+            ]
+            self.assertTrue(widths)
+            self.assertLessEqual(sum(widths[:12]), 15398)
+
     def test_powerpoint_contains_a_slide_for_each_report_section(self):
         payload = render_powerpoint(self.package)
         with ZipFile(BytesIO(payload)) as archive:
