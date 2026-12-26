@@ -56,7 +56,7 @@ class ReportRendererTests(unittest.TestCase):
         payload = render_powerpoint(self.package)
         with ZipFile(BytesIO(payload)) as archive:
             slide_names = [name for name in archive.namelist() if name.startswith("ppt/slides/slide") and name.endswith(".xml")]
-            self.assertEqual(len(slide_names), len(self.package.section_names) + 2)
+            self.assertEqual(len(slide_names), len(self.package.section_names) + 3)
             for name in slide_names:
                 ElementTree.fromstring(archive.read(name))
             slide_text = archive.read("ppt/slides/slide1.xml").decode("utf-8")
