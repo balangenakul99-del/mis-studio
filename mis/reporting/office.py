@@ -96,21 +96,6 @@ def render_docx(package: ReportPackage) -> bytes:
         '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/>'
         '<w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style></w:styles>'
     )
-    comparative_frame = package.to_frames().get("Comparatives")
-    if comparative_frame is not None and {"Presentation Line", "Current Period", "Previous Period"}.issubset(comparative_frame.columns):
-        chart_rows = []
-        for row in comparative_frame.itertuples(index=False):
-            record = dict(zip(comparative_frame.columns, row))
-            label = _text(record.get("Presentation Line")).replace("\t", " ")
-            current, previous = record.get("Current Period"), record.get("Previous Period")
-            try:
-                float(current)
-                float(previous)
-            except (TypeError, ValueError):
-                continue
-            chart_rows.append(f"{label}\t{current}\t{previous}")
-        if chart_rows:
-            slides.append(("Comparative movements", chart_rows[:6]))
     out = BytesIO()
     with ZipFile(out, "w", ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", (
@@ -269,6 +254,21 @@ def render_pptx(package: ReportPackage) -> bytes:
             lines.extend(" | ".join(_text(row[position]) for position in positions) for row in chunk)
             slide_title = name if len(chunks) == 1 else f"{name} ({part})"
             slides.append((slide_title, lines))
+    comparative_frame = package.to_frames().get("Comparatives")
+    if comparative_frame is not None and {"Presentation Line", "Current Period", "Previous Period"}.issubset(comparative_frame.columns):
+        chart_rows = []
+        for row in comparative_frame.itertuples(index=False):
+            record = dict(zip(comparative_frame.columns, row))
+            label = _text(record.get("Presentation Line")).replace("\t", " ")
+            current, previous = record.get("Current Period"), record.get("Previous Period")
+            try:
+                float(current)
+                float(previous)
+            except (TypeError, ValueError):
+                continue
+            chart_rows.append(f"{label}\t{current}\t{previous}")
+        if chart_rows:
+            slides.append(("Comparative movements", chart_rows[:6]))
     out = BytesIO()
     with ZipFile(out, "w", ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", (
