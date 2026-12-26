@@ -28,8 +28,8 @@ Inspection updated: 2026-12-26
 | Evidence/review | Local SQLite reviewer decisions; source refs and review status | Export needs a consistent frozen review snapshot |
 | Excel | Existing multi-sheet Excel export | Enhance from shared report model; preserve current fields |
 | PDF | Existing ReportLab PDF export | Enhance from shared report model; layout/long-table QA needed |
-| Word | No DOCX renderer found; `python-docx` is not in requirements | Build only if available/approved dependency strategy; no new package silently |
-| PowerPoint | No PPTX renderer found; `python-pptx` is not in requirements | Build only if available/approved dependency strategy; no new package silently |
+| Word | Dependency-free editable DOCX renderer in `mis/reporting/office.py`; exposed by `render_word()` | OOXML compatibility and content-consistency QA pending |
+| PowerPoint | Dependency-free editable PPTX renderer in `mis/reporting/office.py`; provenance slide plus section slides | OOXML compatibility and content-consistency QA pending; dense tables are condensed with Excel/Word appendix reference |
 | Statutory analysis | Importer extracts schedules and recomputes supported arithmetic checks | Phase 2 analysis acceptance not evidenced; do not invent conclusions in reports |
 | Streamlit integration | Financial reporting UI is inside `render_mapping_review()` | Add report generation from a single captured context/snapshot, not separate recalculations |
 
@@ -42,7 +42,7 @@ P4.0 adds `mis.reporting.context.ReportRunContext`, a frozen standard-library da
 - mapping profile/version and calculation version;
 - included schedules, report view and timezone-aware generation timestamp.
 
-The context is metadata only; it does not duplicate or mutate the validated source snapshot. Its stable SHA-256 run ID identifies the exact context and is not a security signature. `ReportPackage` binds the context to copied pandas section frames; renderers receive fresh copies so one renderer cannot mutate another renderer's data.
+The context is metadata only; it does not duplicate or mutate the validated source snapshot. Its stable SHA-256 run ID identifies the exact context and is not a security signature. `ReportPackage` binds the context to copied pandas section frames; renderers receive fresh copies so one renderer cannot mutate another renderer's data. Excel, PDF, Word and PowerPoint adapters now render from that same package.
 
 ## Gaps and guardrails
 
@@ -58,6 +58,6 @@ The context is metadata only; it does not duplicate or mutate the validated sour
 1. Introduce and test the immutable report-run context (completed).
 2. Build and test the format-neutral report package with renderer isolation (completed).
 3. Add Excel and PDF adapters with a shared Report Run ID and metadata sheet/section (implemented).
-4. Wire the existing Streamlit report download flow to build one package and render Excel/PDF from it (implemented).
-5. Add Word and PowerPoint renderers only after the dependency strategy is confirmed (pending).
+4. Add standard-library Word and PowerPoint OOXML renderers and tests (implemented; Office application compatibility pending).
+5. Wire Streamlit to render all four downloads from one report package (implemented).
 6. Add cross-format value/period/source/review consistency tests and complete regression QA (pending).
