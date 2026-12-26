@@ -101,14 +101,14 @@ def render_docx(package: ReportPackage) -> bytes:
         chart_rows = []
         for row in comparative_frame.itertuples(index=False):
             record = dict(zip(comparative_frame.columns, row))
-            label = _text(record.get("Presentation Line")).replace("\\t", " ")
+            label = _text(record.get("Presentation Line")).replace("\t", " ")
             current, previous = record.get("Current Period"), record.get("Previous Period")
             try:
                 float(current)
                 float(previous)
             except (TypeError, ValueError):
                 continue
-            chart_rows.append(f"{label}\\t{current}\\t{previous}")
+            chart_rows.append(f"{label}\t{current}\t{previous}")
         if chart_rows:
             slides.append(("Comparative movements", chart_rows[:6]))
     out = BytesIO()
@@ -206,14 +206,14 @@ def _ppt_comparison_chart_shapes(shape_id: int, rows: list[str]) -> list[str]:
     """Build an editable paired horizontal bar chart from comparative report rows."""
     parsed = []
     for row in rows[:6]:
-        parts = row.split("\\t", 2)
+        parts = row.split("\t", 2)
         if len(parts) != 3:
             continue
         try:
             current, previous = float(parts[1]), float(parts[2])
         except (TypeError, ValueError):
             continue
-        if not (current == current and previous == previous):
+        if not (current == current and previous == previous and abs(current) != float("inf") and abs(previous) != float("inf")):
             continue
         parsed.append((parts[0], current, previous))
     if not parsed:
