@@ -6,5 +6,6 @@ from .renderers import render_excel, render_pdf, render_powerpoint, render_word
 
 __all__ = [
     "ReportRunContext", "ReportPackage", "build_report_package",
+    "report_content_fingerprint",
     "render_excel", "render_pdf", "render_powerpoint", "render_word",
 ]
