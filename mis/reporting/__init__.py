@@ -2,9 +2,9 @@
 
 from .context import ReportRunContext
 from .package import ReportPackage, build_report_package
-from .renderers import render_excel, render_pdf
+from .renderers import render_excel, render_pdf, render_powerpoint, render_word
 
 __all__ = [
     "ReportRunContext", "ReportPackage", "build_report_package",
-    "render_excel", "render_pdf",
+    "render_excel", "render_pdf", "render_powerpoint", "render_word",
 ]
