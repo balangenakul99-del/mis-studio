@@ -62,7 +62,7 @@ def _session_database() -> Path:
 
 
 def _clear_session_database() -> None:
-    """Clear only the active profile selection; never delete durable client mappings."""
+    """Clear active selection and session-only reports; preserve durable client mappings."""
     st.session_state.pop("mis_mapping_profile", None)
     st.session_state.pop("mis_mapping_created", None)
     st.session_state.pop("mis_mapping_db", None)
