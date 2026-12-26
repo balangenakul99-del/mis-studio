@@ -95,7 +95,7 @@ class ClientWorkbookImporterTests(unittest.TestCase):
         formula_payload = output.getvalue()
 
         formula_view = load_workbook(BytesIO(formula_payload), read_only=True, data_only=False)
-        cached_view = load_workbook(BytesIO(formula_payload), read_only=True, data_only=True)
+        cached_view = load_workbook(BytesIO(formula_payload), read_only=False, data_only=True)
         # Simulate the cached results Excel stores alongside formula text.
         cached_view["Control_Totals"]["B5"] = 100
         cached_view["Control_Totals"]["C5"] = 100
