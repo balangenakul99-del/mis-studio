@@ -140,9 +140,11 @@ class ReportRendererTests(unittest.TestCase):
 
         with ZipFile(BytesIO(render_powerpoint(package))) as archive:
             slide_text = " ".join(
-                archive.read(name).decode("utf-8")
+                node.text or ""
                 for name in archive.namelist()
                 if name.startswith("ppt/slides/slide") and name.endswith(".xml")
+                for node in ElementTree.fromstring(archive.read(name)).iter()
+                if node.tag.endswith("}t")
             )
         self.assertIn("Revenue", slide_text)
         self.assertIn("Report Scope & Availability", slide_text)
