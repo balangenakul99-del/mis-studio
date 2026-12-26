@@ -8,6 +8,7 @@ import pandas as pd
 from mis.financial.reporting import export_excel, export_pdf
 
 from .package import ReportPackage
+from .office import render_docx, render_pptx
 
 
 def _renderer_frames(package: ReportPackage) -> dict[str, pd.DataFrame]:
@@ -31,6 +32,16 @@ def render_excel(package: ReportPackage) -> bytes:
         period=context.period_label or "Reporting period not supplied",
         profile=context.reporting_profile or "Profile not supplied",
     )
+
+
+def render_word(package: ReportPackage) -> bytes:
+    """Render an editable Word report from the shared package."""
+    return render_docx(package)
+
+
+def render_powerpoint(package: ReportPackage) -> bytes:
+    """Render an editable PowerPoint deck from the shared package."""
+    return render_pptx(package)
 
 
 def render_pdf(package: ReportPackage) -> bytes:
