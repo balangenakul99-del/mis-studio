@@ -3,12 +3,14 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timezone
 from io import BytesIO
+from zipfile import ZipFile
+from xml.etree import ElementTree
 
 import pandas as pd
 from openpyxl import load_workbook
 
 from mis.reporting import ReportRunContext, build_report_package
-from mis.reporting.renderers import render_excel, render_pdf
+from mis.reporting.renderers import render_excel, render_pdf, render_powerpoint, render_word
 
 
 class ReportRendererTests(unittest.TestCase):
@@ -38,6 +40,27 @@ class ReportRendererTests(unittest.TestCase):
         payload = render_pdf(self.package)
         self.assertTrue(payload.startswith(b"%PDF"))
         self.assertGreater(len(payload), 500)
+
+    def test_word_is_editable_ooxml_and_contains_report_content(self):
+        payload = render_word(self.package)
+        with ZipFile(BytesIO(payload)) as archive:
+            names = archive.namelist()
+            self.assertIn("word/document.xml", names)
+            document = ElementTree.fromstring(archive.read("word/document.xml"))
+            text = " ".join(node.text or "" for node in document.iter() if node.tag.endswith("}t"))
+            self.assertIn("Synthetic Co", text)
+            self.assertIn("Revenue", text)
+            self.assertIn(self.package.context.report_run_id, text)
+
+    def test_powerpoint_contains_a_slide_for_each_report_section(self):
+        payload = render_powerpoint(self.package)
+        with ZipFile(BytesIO(payload)) as archive:
+            slide_names = [name for name in archive.namelist() if name.startswith("ppt/slides/slide") and name.endswith(".xml")]
+            self.assertEqual(len(slide_names), len(self.package.section_names) + 1)
+            for name in slide_names:
+                ElementTree.fromstring(archive.read(name))
+            slide_text = archive.read("ppt/slides/slide1.xml").decode("utf-8")
+            self.assertIn(self.package.context.report_run_id, slide_text)
 
 
 if __name__ == "__main__":
