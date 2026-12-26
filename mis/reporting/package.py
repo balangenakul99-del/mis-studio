@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
+import json
 from types import MappingProxyType
 from typing import Mapping
 
@@ -59,6 +61,28 @@ class ReportPackage:
             name: self._sections[name].copy(deep=True)
             for name in self.visible_section_names
         }
+
+
+def report_content_fingerprint(
+    frames: Mapping[str, pd.DataFrame],
+    *,
+    inputs: Mapping[str, object],
+) -> str:
+    """Fingerprint report inputs and every section value for safe session reuse."""
+    digest = sha256()
+    digest.update(json.dumps(
+        inputs, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str,
+    ).encode("utf-8"))
+    for name, frame in frames.items():
+        if not isinstance(frame, pd.DataFrame):
+            raise TypeError(f"Report section {name!r} must be a pandas DataFrame")
+        digest.update(name.encode("utf-8"))
+        digest.update(json.dumps({
+            "columns": [str(column) for column in frame.columns],
+            "dtypes": [str(dtype) for dtype in frame.dtypes],
+        }, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        digest.update(pd.util.hash_pandas_object(frame, index=True).values.tobytes())
+    return digest.hexdigest()
 
 
 def build_report_package(
