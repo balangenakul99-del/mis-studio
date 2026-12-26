@@ -10,7 +10,7 @@ import pandas as pd
 from mis.financial.commentary import generate_commentary
 from mis.financial.comparative import build_comparative_statements
 from mis.financial.ratios import analyse_ratios
-from mis.financial.reporting import build_report_frames, export_excel, export_pdf
+from mis.financial.reporting import build_report_frames, export_excel, export_pdf, _pdf_column_widths
 from mis.financial.schedule_iii import (
     build_face_rows, get_layout, lines_for_classification,
 )
@@ -149,6 +149,13 @@ class ReportingEngineTests(unittest.TestCase):
         self.assertIsNone(incomplete_ratios["net_profit_margin"].current_value)
         self.assertIsNone(incomplete_ratios["debt_equity"].current_value)
         self.assertIsNone(ratios["return_on_assets"].comparative_value)
+
+    def test_pdf_table_columns_fit_landscape_page(self):
+        available_width = 297 / 25.4 * 72 - 24 * 72 / 25.4
+        for count in (1, 8, 12, 16):
+            widths = _pdf_column_widths(count)
+            self.assertEqual(len(widths), count)
+            self.assertAlmostEqual(sum(widths), available_width, places=6)
 
     def test_commentary_and_exports_are_generated(self):
         comparative = build_comparative_statements(
