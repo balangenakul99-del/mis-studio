@@ -78,7 +78,7 @@ def render_mapping_review(
     period: str,
     comparative_snapshot=None,
 ) -> None:
-    """Render opt-in review. Mapping DB is temporary and never shared across sessions."""
+    """Render opt-in review backed by durable local SQLite storage."""
     st.divider()
     st.header("Account mapping and financial statement review")
     st.caption(
