@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime, timezone
+from dataclasses import replace
 
 import pandas as pd
 
@@ -35,6 +36,36 @@ class ReportPackageTests(unittest.TestCase):
             "Summary": pd.DataFrame(), "Balance Sheet": pd.DataFrame(),
         })
         self.assertEqual(package.section_names, ("Summary", "Balance Sheet"))
+
+    def test_executive_view_includes_only_board_level_sections(self):
+        context = replace(self.context, report_view="executive")
+        package = build_report_package(context, {
+            "Summary": pd.DataFrame({"Amount": [100]}),
+            "Balance Sheet": pd.DataFrame({"Amount": [80]}),
+            "Profit and Loss": pd.DataFrame({"Amount": [20]}),
+            "Comparatives": pd.DataFrame({"Variance": [10]}),
+            "Ratios": pd.DataFrame({"Ratio": ["1.5"]}),
+            "Commentary": pd.DataFrame({"Observation": ["Review movement"]}),
+            "Evidence & Review": pd.DataFrame({"Status": ["Pending"]}),
+            "Exceptions": pd.DataFrame({"Reason": ["Unmapped"]}),
+            "Report Scope & Availability": pd.DataFrame({"Status": ["Partial"]}),
+        })
+        self.assertEqual(
+            package.visible_section_names,
+            ("Summary", "Comparatives", "Ratios", "Commentary", "Report Scope & Availability"),
+        )
+        self.assertEqual(tuple(package.to_frames()), package.visible_section_names)
+        self.assertEqual(len(package.section_names), 9)
+
+    def test_detailed_and_combined_views_retain_all_sections(self):
+        frames = {
+            "Summary": pd.DataFrame({"Amount": [100]}),
+            "Balance Sheet": pd.DataFrame({"Amount": [80]}),
+            "Evidence & Review": pd.DataFrame({"Status": ["Pending"]}),
+        }
+        for view in ("detailed", "combined"):
+            package = build_report_package(replace(self.context, report_view=view), frames)
+            self.assertEqual(tuple(package.to_frames()), tuple(frames))
 
     def test_empty_package_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "At least one"):
