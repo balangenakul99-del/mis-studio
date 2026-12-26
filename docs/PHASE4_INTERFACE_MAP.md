@@ -42,7 +42,7 @@ P4.0 adds `mis.reporting.context.ReportRunContext`, a frozen standard-library da
 - mapping profile/version and calculation version;
 - included schedules, report view and timezone-aware generation timestamp.
 
-The context is metadata only; it does not duplicate or mutate the validated source snapshot. Its stable SHA-256 run ID identifies the exact context and is not a security signature. `ReportPackage` binds the context to copied pandas section frames; renderers receive fresh copies so one renderer cannot mutate another renderer's data. Excel, PDF, Word and PowerPoint adapters now render from that same package. `build_report_frames()` also adds `Report Scope & Availability`, explicitly distinguishing included, partial, unavailable and not-generated areas (including statutory/tax, cash flow, segments, budgets and outlook).
+The context is metadata only; it does not duplicate or mutate the validated source snapshot. Its stable SHA-256 run ID identifies the exact context and is not a security signature. `ReportPackage` binds the context to copied pandas section frames; renderers receive fresh copies so one renderer cannot mutate another renderer's data. Excel, PDF, Word and PowerPoint adapters now render from that same package. The package supports executive, detailed and combined views; executive view consistently limits all four formats to headline summary, comparative analysis, ratios, commentary and report-scope availability, while detailed/combined views retain the full schedule set. `build_report_frames()` also adds `Report Scope & Availability`, explicitly distinguishing included, partial, unavailable and not-generated areas (including statutory/tax, cash flow, segments, budgets and outlook).
 
 ## Gaps and guardrails
 
@@ -60,4 +60,4 @@ The context is metadata only; it does not duplicate or mutate the validated sour
 3. Add Excel and PDF adapters with a shared Report Run ID and metadata sheet/section (implemented).
 4. Add standard-library Word and PowerPoint OOXML renderers and tests (implemented; Office application compatibility pending).
 5. Wire Streamlit to render all four downloads from one report package (implemented).
-6. Add cross-format value/period/source/review consistency tests and complete regression QA (pending).
+6. Add cross-format value/period/source/review consistency tests and complete regression QA (in progress); audience-view filtering is implemented and covered by package tests.
