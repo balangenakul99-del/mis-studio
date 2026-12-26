@@ -31,8 +31,9 @@ If the Python launcher does not have 3.12 installed, install a supported Python 
 - Never commit client Trial Balances, ledgers, credentials, API keys or generated client reports to GitHub.
 - The repository is intended to contain application code and synthetic examples only.
 - A Streamlit Community Cloud deployment processes uploaded files in a hosted environment. Do not use it for confidential client data until hosting, access, retention and security requirements have been assessed. Local execution is preferable for sensitive working papers.
-- Mapping review uses a temporary SQLite database associated with the active Streamlit session. It is not permanent repository storage; use the in-app reset/delete control when finished.
-- The application still does not provide user authentication, encryption-at-rest, multi-user isolation or a formal infrastructure-level retention/deletion guarantee. A temporary directory is not a security boundary.
+- Entity profiles, mapping candidates, approvals and mapping audit history are stored in `data/mapping_workflow.sqlite3` (Git-ignored). Reviewer explanations, statuses and comments are stored in `data/review_workflow.sqlite3` (Git-ignored). Both databases remain local and persist across app restarts.
+- Use **Switch reporting profile** to change the active profile; this does not delete stored data. Back up the `data/` folder securely. Do not put client databases in GitHub or shared/untrusted folders.
+- The application does not provide user authentication, encryption-at-rest, multi-user access controls or a formal infrastructure-level retention/deletion guarantee. Local SQLite files are not a security boundary; restrict operating-system access and use approved encrypted storage/backups for confidential client data.
 
 ## Client workbook import preview (M2.4)
 
@@ -44,7 +45,7 @@ The Streamlit app includes a separate **Client Data Collection Workbook** workfl
 - review blocking errors and warnings;
 - inspect raw schedule rows and independently recomputed formula outputs.
 
-This workflow does not modify the uploaded workbook. Client information remains in the running app session. If the user opts into account mapping, approved mapping decisions are held in a temporary session database. Do not use a public deployment for confidential client data.
+This workflow does not modify the uploaded workbook. Client information remains in the running app session. If the user opts into account mapping, profile and mapping decisions are saved in the local ignored SQLite database and can be resumed in a later session. Do not use a public deployment for confidential client data.
 
 ## Roadmap
 
