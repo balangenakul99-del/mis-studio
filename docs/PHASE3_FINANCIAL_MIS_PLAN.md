@@ -1,6 +1,6 @@
 # MIS Studio — Phase 3 Financial MIS Engine
 
-Status: **Approved development scope**  
+Status: **Implemented draft engine scope — automated verification required**  
 Branch: `feature/phase3-financial-mis-engine`  
 Baseline: v1.3 client workbook and statutory schedule importer
 
@@ -38,16 +38,19 @@ Convert validated, source-preserved financial data into governed financial class
 - Missing data must remain missing; blank, zero, unavailable and not applicable are distinct.
 - Draft previews may show warnings, but critical unresolved mappings block final statement outputs.
 
-**Implementation update (in progress):**
+**Implementation update:**
 - Statement lines now retain source sheet/row references from each contributing Trial Balance row.
 - Comparative lines retain separate current and comparative source references.
 - Excel/PDF reporting now includes an Evidence & Review schedule with calculation/rule, period, source references, management explanation field, reviewer status and reviewer comments.
 - Reviewer status defaults to Pending. Reviewer fields are blank and are not inferred by the system.
-- Reviewer decisions are now editable in Streamlit and stored in a local SQLite database at `data/review_workflow.sqlite3` (the `data/` folder is Git-ignored).
+- Reviewer decisions are editable in Streamlit and stored in a local SQLite database at `data/review_workflow.sqlite3` (the `data/` folder is Git-ignored).
+- Entity profiles, mapping candidates, approvals and mapping audit history are stored in `data/mapping_workflow.sqlite3`; saved reporting profiles can be resumed after restarting the app.
 - Stable observation keys retain management explanations, reviewer status and reviewer comments across app reruns and local restarts for the same entity, period and source references.
 - Calculated values, formulas and source references are read-only in the review editor. Only the three reviewer fields are persisted.
 - Set `MIS_STUDIO_DATA_DIR` to a durable local folder when a different storage location is required. Hosted environments with ephemeral filesystems may not retain this local database across redeployments; no cloud database or paid service is used.
 - CI and regression checks are required before this workstream is marked complete.
+
+**Phase boundary:** Phase 3 produces draft management/statutory-layout previews, not a complete statutory financial statement package. Full statutory notes, cash flow, statement of changes in equity, OCI, CARO and all Schedule III disclosures remain separate future scope as described in `docs/PHASE3_REPORTING.md`. Comparisons currently cover the supplied current and immediately preceding TB; no missing periods are fabricated.
 
 ## Non-negotiable controls
 
