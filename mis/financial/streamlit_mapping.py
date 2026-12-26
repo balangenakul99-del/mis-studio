@@ -559,7 +559,7 @@ def render_mapping_review(
             source_workbook_sha256=snapshot.source_file_sha256,
             source_snapshot_ids=source_snapshot_ids,
             included_schedules=tuple(item.schedule_name for item in source_snapshots),
-            report_view="combined",
+            report_view=report_view,
         )
         report_package = build_report_package(report_context, frames)
         excel_bytes = render_excel(report_package)
