@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pandas as pd
 
-from mis.reporting import ReportRunContext, build_report_package
+from mis.reporting import ReportRunContext, build_report_package, report_content_fingerprint
 
 
 class ReportPackageTests(unittest.TestCase):
@@ -66,6 +66,22 @@ class ReportPackageTests(unittest.TestCase):
         for view in ("detailed", "combined"):
             package = build_report_package(replace(self.context, report_view=view), frames)
             self.assertEqual(tuple(package.to_frames()), tuple(frames))
+
+    def test_report_fingerprint_is_stable_and_changes_with_data_or_inputs(self):
+        frames = {"Evidence & Review": pd.DataFrame([
+            {"Value": 0, "Reviewer Status": "Pending"},
+            {"Value": None, "Reviewer Status": "Solved"},
+        ])}
+        inputs = {"source_sha256": "a" * 64, "report_view": "detailed"}
+        original = report_content_fingerprint(frames, inputs=inputs)
+        self.assertEqual(original, report_content_fingerprint(frames, inputs=inputs))
+
+        changed_review = {"Evidence & Review": frames["Evidence & Review"].copy()}
+        changed_review["Evidence & Review"].loc[0, "Reviewer Status"] = "In Review"
+        self.assertNotEqual(original, report_content_fingerprint(changed_review, inputs=inputs))
+
+        changed_inputs = {**inputs, "report_view": "executive"}
+        self.assertNotEqual(original, report_content_fingerprint(frames, inputs=changed_inputs))
 
     def test_empty_package_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "At least one"):
