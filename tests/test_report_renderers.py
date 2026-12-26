@@ -95,5 +95,15 @@ class ReportRendererTests(unittest.TestCase):
                             target = posixpath.normpath(posixpath.join(base, relationship.attrib["Target"]))
                             self.assertIn(target, names, f"{name} references missing {target}")
 
+    def test_powerpoint_keeps_comparative_amounts_and_exception_reason(self):
+        package = build_report_package(self.package.context, {
+            "Comparatives": pd.DataFrame([{"Presentation Line": "Revenue", "Current Period": 1000, "Previous Period": 900, "Variance": 100, "Variance %": 11.11, "Current Source References": "TB_Current:7", "Comparative Source References": "TB_Prior:7"}]),
+            "Exceptions": pd.DataFrame([{"Period": "Current", "Ledger Code": "X1", "Ledger Name": "Suspense", "Source Sheet": "TB_Current", "Source Row": 9, "Closing Net": 25, "Reason": "Unmapped account"}]),
+        })
+        with ZipFile(BytesIO(render_powerpoint(package))) as archive:
+            content = " ".join(archive.read(name).decode("utf-8") for name in archive.namelist() if name.startswith("ppt/slides/slide") and name.endswith(".xml"))
+        for expected in ("1000", "900", "100", "TB_Current:7", "Unmapped account"):
+            self.assertIn(expected, content)
+
 if __name__ == "__main__":
     unittest.main()
