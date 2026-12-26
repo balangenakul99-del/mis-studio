@@ -1,16 +1,18 @@
 # MIS Studio
 
-A free-first, India-oriented management information system (MIS) reporting application. The first milestone focuses on Trial Balance ingestion, source-column mapping, validation and review exports.
+A free-first, India-oriented management information system (MIS) reporting application. The project is in Phase 4 development: a shared report-run engine that produces four draft management-report formats from the existing reviewed financial MIS model.
 
-## Current MVP
+## Current capabilities
 
-- Upload Excel (.xlsx/.xlsm) or CSV Trial Balance files.
-- Select a worksheet and header row.
-- Map account name/code, opening balances, period movements, closing balances, Note Grouping and Sub-note Grouping.
-- Normalize numeric values and identify invalid amounts, blank account names, duplicate account names, missing note groupings and closing Trial Balance imbalance.
-- Download normalized CSV and an Excel review workbook.
+- Generate and validate the universal/custom Client Data Collection Workbook v1.3, including the conditional GST, PF, ESIC and PT schedules.
+- Import client workbooks and inspect schedule availability, row provenance, validation findings and independently recomputed formula outputs.
+- Normalize Trial Balances while retaining source rows, workbook hashes and integrity findings.
+- Review canonical account classifications and Schedule III presentation mappings; approvals remain human-controlled and are retained in a local audit trail.
+- Prepare draft Balance Sheet and Profit and Loss outputs, comparative analysis, ratios, rule-based commentary, exceptions and evidence/reviewer schedules.
+- Generate Excel, PDF, editable Word and PowerPoint reports from one shared report-run snapshot.
+- Select **Executive / board**, **Detailed finance team** or **Combined** report views. All four downloads retain the same report-run ID until report inputs change.
 
-The application does not silently merge duplicate accounts, auto-balance a Trial Balance, or approve account classifications without review.
+The application does not silently merge duplicate accounts, auto-balance a Trial Balance, create journals, or approve account classifications without review. Reports are drafts, not statutory filings or assurance conclusions.
 
 ## Run locally (Windows)
 
@@ -47,14 +49,15 @@ The Streamlit app includes a separate **Client Data Collection Workbook** workfl
 
 This workflow does not modify the uploaded workbook. Client information remains in the running app session. If the user opts into account mapping, profile and mapping decisions are saved in the local ignored SQLite database and can be resumed in a later session. Do not use a public deployment for confidential client data.
 
-## Roadmap
+## Project phases
 
-1. Import and normalization
-2. Validation and exception review
-3. **Financial MIS engine** — source-preserving TB normalisation, canonical account taxonomy, audited mapping approval, draft statements, Schedule III Division I/II/III face layouts, comparative statements, ratios, rule-based commentary, and Excel/PDF exports.
-4. Further reporting work — notes/disclosures, cash flow, statement of changes in equity, additional audit/MIS schedules, and Word/PowerPoint exports.
+1. **Phase 1 — Client workbook integration:** importer and v1.3 workbook are implemented; end-to-end acceptance remains to be completed.
+2. **Phase 2 — Statutory analysis:** GST/GSTIN, PF, ESIC and PT analysis acceptance remains pending. Imported schedules and arithmetic checks must not be mistaken for compliance conclusions.
+3. **Phase 3 — Financial MIS engine:** implemented on the feature branch, including source-preserving TB normalisation, human-approved taxonomy mappings, draft statements, Schedule III layouts, comparisons, ratios, commentary and reviewer evidence.
+4. **Phase 4 — MIS reporting engine:** four formats and audience views are implemented on the feature branch; cross-format regression and Office-application compatibility checks remain in progress.
+5. **Phase 5 — Finalisation:** integration acceptance, report customisation, client-wise data management and final review controls remain future work.
 
-Phase 3 scope and delivery order: `docs/PHASE3_FINANCIAL_MIS_PLAN.md`. Current implementation and limitations: `docs/PHASE3_REPORTING.md`.
+Phase 3 scope: `docs/PHASE3_FINANCIAL_MIS_PLAN.md`. Phase 4 scope and acceptance status: `docs/PHASE4_COMPLETE_MIS_REPORTING_PLAN.md`.
 
 ## Important limitation
 
