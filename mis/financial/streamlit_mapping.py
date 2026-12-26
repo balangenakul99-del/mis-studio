@@ -66,6 +66,7 @@ def _clear_session_database() -> None:
     st.session_state.pop("mis_mapping_profile", None)
     st.session_state.pop("mis_mapping_created", None)
     st.session_state.pop("mis_mapping_db", None)
+    st.session_state.pop("mis_report_artifacts", None)
 
 
 def _classification_options() -> list[str]:
@@ -594,7 +595,10 @@ def render_mapping_review(
             }
 
         report_artifacts = st.session_state.get("mis_report_artifacts")
-        if report_artifacts and report_artifacts.get("cache_key") == report_cache_key:
+        if report_artifacts and report_artifacts.get("cache_key") != report_cache_key:
+            st.session_state.pop("mis_report_artifacts", None)
+            report_artifacts = None
+        if report_artifacts:
             st.caption(
                 f"Generated: {report_artifacts['generated_at']} · "
                 f"Report Run ID: {report_artifacts['run_id']}"
