@@ -220,6 +220,16 @@ def _formula_values(sheet: str, values: dict[str, Any], period_end: date | None)
     return out
 
 
+def _expected_salary_formulas(row: int) -> dict[str, str]:
+    """Canonical v1.3 salary formulas; used to detect altered gross/net calculations."""
+    return {
+        "Actual Gross": f'=IF(COUNTA(T{row}:AD{row})=0,"",SUM(T{row}:AD{row}))',
+        "Gross Income": f'=IF(COUNTA(AF{row}:AS{row})=0,"",SUM(AF{row}:AP{row},AR{row}:AS{row}))',
+        "Gross Deduction": f'=IF(COUNTA(AU{row}:BD{row})=0,"",SUM(AU{row}:BD{row}))',
+        "Net Amount": f'=IF(OR(AT{row}="",BE{row}=""),"",AT{row}-BE{row})',
+    }
+
+
 def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_end_value: Any, matching_tolerance: Any = Decimal("10")):
     """Return calculated rows and safe findings; raw schedule values are never modified."""
     findings: list[dict[str, Any]] = []
@@ -284,6 +294,39 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                     invalid_fields.add(field)
 
             row_calculated = {} if invalid_fields else _formula_values(sheet, values, period_end)
+
+            if sheet == "Sales" and not invalid_fields:
+                customer = values.get("Customer Name")
+                if customer is None or (isinstance(customer, str) and not customer.strip()):
+                    findings.append({"severity": "Error", "code": "SALES_CUSTOMER_NAME_MISSING", "message": "Customer Name is required for each populated sales register row.", "sheet": sheet, "row": record["source_row"]})
+
+            if sheet == "Salary_Register" and not invalid_fields:
+                has_salary_inputs = any(
+                    value is not None and not (isinstance(value, str) and not value.strip())
+                    for key, value in values.items() if key not in formula_fields
+                )
+                if has_salary_inputs:
+                    employee_id = values.get("ID")
+                    if employee_id is None or (isinstance(employee_id, str) and not employee_id.strip()):
+                        findings.append({"severity": "Error", "code": "PAYROLL_EMPLOYEE_ID_MISSING", "message": "Employee ID is required for each populated salary register row.", "sheet": sheet, "row": record["source_row"]})
+                    for field_name, expected_formula in _expected_salary_formulas(record["source_row"]).items():
+                        supplied_formula = values.get(field_name)
+                        if supplied_formula is None:
+                            findings.append({"severity": "Error", "code": "PAYROLL_GROSS_NET_FORMULA_MISMATCH", "message": f"{field_name} formula is missing; restore the standard gross/net calculation.", "sheet": sheet, "row": record["source_row"]})
+                        elif isinstance(supplied_formula, str) and supplied_formula.startswith("="):
+                            if "".join(supplied_formula.upper().split()) != "".join(expected_formula.upper().split()):
+                                findings.append({"severity": "Error", "code": "PAYROLL_GROSS_NET_FORMULA_MISMATCH", "message": f"{field_name} formula differs from the standard payroll calculation.", "sheet": sheet, "row": record["source_row"]})
+
+                    pf_account = values.get("PF A/c No.")
+                    uan = values.get("UAN No")
+                    has_pf_identifier = any(
+                        item is not None and str(item).strip()
+                        for item in (pf_account, uan)
+                    )
+                    pf_wages = (_number(values, "Basic") or Decimal(0)) + (_number(values, "DA") or Decimal(0))
+                    pf_deduction = _number(values, "PF")
+                    if has_pf_identifier and pf_wages > 0 and (pf_deduction is None or pf_deduction == 0):
+                        findings.append({"severity": "Warning", "code": "PAYROLL_PF_DEDUCTION_MISSING", "message": "PF account/UAN details and positive Basic plus DA are present, but employee PF deduction is blank or zero; verify PF coverage and deduction.", "sheet": sheet, "row": record["source_row"]})
             if sheet in {"GST_Books_Not_2B", "GST_2B_Not_Books", "GST_RCM_Invoice"}:
                 gstin = values.get("GSTIN")
                 if gstin is not None and str(gstin).strip() and len(str(gstin).strip()) != 15:
