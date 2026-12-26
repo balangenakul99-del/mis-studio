@@ -43,7 +43,10 @@ Convert validated, source-preserved financial data into governed financial class
 - Comparative lines retain separate current and comparative source references.
 - Excel/PDF reporting now includes an Evidence & Review schedule with calculation/rule, period, source references, management explanation field, reviewer status and reviewer comments.
 - Reviewer status defaults to Pending. Reviewer fields are blank and are not inferred by the system.
-- The current review schedule is an exportable/manual review surface; persistence of reviewer decisions in the application is not yet implemented.
+- Reviewer decisions are now editable in Streamlit and stored in a local SQLite database at `data/review_workflow.sqlite3` (the `data/` folder is Git-ignored).
+- Stable observation keys retain management explanations, reviewer status and reviewer comments across app reruns and local restarts for the same entity, period and source references.
+- Calculated values, formulas and source references are read-only in the review editor. Only the three reviewer fields are persisted.
+- Set `MIS_STUDIO_DATA_DIR` to a durable local folder when a different storage location is required. Hosted environments with ephemeral filesystems may not retain this local database across redeployments; no cloud database or paid service is used.
 - CI and regression checks are required before this workstream is marked complete.
 
 ## Non-negotiable controls
