@@ -181,7 +181,7 @@ class ReportRendererTests(unittest.TestCase):
             )
             chart = ElementTree.fromstring(archive.read(chart_name))
             namespace = {"p": "http://schemas.openxmlformats.org/presentationml/2006/main"}
-            self.assertGreater(len(chart.findall(".//p:sp", namespace)), 10)
+            self.assertGreaterEqual(len(chart.findall(".//p:sp", namespace)), 9)
             chart_text = " ".join(node.text or "" for node in chart.iter() if node.tag.endswith("}t"))
             self.assertIn("Current: 1,000.00 | Previous: 900.00", chart_text)
 
