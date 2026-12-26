@@ -42,9 +42,23 @@ class ReportPackage:
         except KeyError as exc:
             raise KeyError(f"Unknown report section: {name}") from exc
 
+    @property
+    def visible_section_names(self) -> tuple[str, ...]:
+        """Return sections appropriate to the selected report audience."""
+        if self.context.report_view == "executive":
+            executive_sections = {
+                "Summary", "Comparatives", "Ratios", "Commentary",
+                "Report Scope & Availability",
+            }
+            return tuple(name for name in self._sections if name in executive_sections)
+        return self.section_names
+
     def to_frames(self) -> dict[str, pd.DataFrame]:
-        """Return isolated frames for a renderer."""
-        return {name: frame.copy(deep=True) for name, frame in self._sections.items()}
+        """Return isolated frames for a renderer, respecting the report view."""
+        return {
+            name: self._sections[name].copy(deep=True)
+            for name in self.visible_section_names
+        }
 
 
 def build_report_package(
