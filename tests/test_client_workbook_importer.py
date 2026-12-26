@@ -3,6 +3,7 @@ from io import BytesIO
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from openpyxl import load_workbook
 
@@ -81,6 +82,36 @@ class ClientWorkbookImporterTests(unittest.TestCase):
         )
         self.assertEqual(len(result.schedules["Control_Totals"]), 11)
         self.assertTrue(result.ready, [f.code for f in result.errors])
+
+    def test_reads_cached_formula_results_in_control_totals(self):
+        temp, payload = self.make_workbook()
+        self.addCleanup(temp.cleanup)
+        formula_wb = load_workbook(BytesIO(payload), data_only=False)
+        formula_wb["Control_Totals"]["B5"] = "=SUM(TB_Current!I6:I200)"
+        formula_wb["Control_Totals"]["C5"] = "=SUM(TB_Current!J6:J200)"
+        output = BytesIO()
+        formula_wb.save(output)
+        formula_wb.close()
+        formula_payload = output.getvalue()
+
+        formula_view = load_workbook(BytesIO(formula_payload), read_only=True, data_only=False)
+        cached_view = load_workbook(BytesIO(formula_payload), read_only=True, data_only=True)
+        # Simulate the cached results Excel stores alongside formula text.
+        cached_view["Control_Totals"]["B5"] = 100
+        cached_view["Control_Totals"]["C5"] = 100
+
+        with patch("mis.importer.client_workbook.load_workbook",
+                   side_effect=[formula_view, cached_view]):
+            result = import_client_workbook(formula_payload)
+
+        control = result.schedules["Control_Totals"][0]["values"]
+        self.assertEqual(control["Schedule Total"], 100)
+        self.assertEqual(control["TB / Source Total"], 100)
+        self.assertEqual(
+            result.calculated_schedules["Control_Totals"][0]["values"]["Difference"], 0
+        )
+        self.assertNotIn("NUMERIC_INVALID", {finding.code for finding in result.errors})
+        self.assertTrue(result.ready, [finding.code for finding in result.errors])
 
     def test_rejects_heading_change(self):
         temp, payload = self.make_workbook()
