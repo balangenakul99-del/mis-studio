@@ -47,6 +47,8 @@ class FinancialStatementTests(unittest.TestCase):
         self.assertEqual(result.balance_sheet_difference, Decimal("-200"))
         self.assertEqual(len(result.exceptions), 1)
         self.assertFalse(result.final_ready)
+        cash_line = next(line for line in result.balance_sheet if line.classification_code == "cash_and_bank")
+        self.assertEqual(cash_line.source_refs, ("TB_Current:7",))
 
     def test_suggested_mapping_is_not_used(self):
         mappings = {account_key("100", "Cash"): self.mapping("cash_and_bank", "Suggested")}
