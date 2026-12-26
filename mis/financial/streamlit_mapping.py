@@ -1,8 +1,7 @@
-"""Session-scoped mapping review, comparative statements and reporting UI."""
+"""Persistent local mapping review, comparative statements and reporting UI."""
 from __future__ import annotations
 
 from pathlib import Path
-import tempfile
 
 import pandas as pd
 import streamlit as st
@@ -49,21 +48,17 @@ def _division(presentation: str) -> str | None:
 
 
 def _session_database() -> Path:
-    if "mis_mapping_tempdir" not in st.session_state:
-        temp_dir = tempfile.TemporaryDirectory(prefix="mis-studio-session-")
-        st.session_state["mis_mapping_tempdir"] = temp_dir
-        st.session_state["mis_mapping_db"] = str(Path(temp_dir.name) / "mapping.db")
-        initialize_database(st.session_state["mis_mapping_db"])
-    return Path(st.session_state["mis_mapping_db"])
+    """Return the durable, Git-ignored local mapping database."""
+    path = Path(__file__).resolve().parents[2] / "data" / "mapping_workflow.sqlite3"
+    initialize_database(path)
+    return path
 
 
 def _clear_session_database() -> None:
-    temp_dir = st.session_state.pop("mis_mapping_tempdir", None)
-    st.session_state.pop("mis_mapping_db", None)
+    """Clear only the active profile selection; never delete durable client mappings."""
     st.session_state.pop("mis_mapping_profile", None)
     st.session_state.pop("mis_mapping_created", None)
-    if temp_dir is not None:
-        temp_dir.cleanup()
+    st.session_state.pop("mis_mapping_db", None)
 
 
 def _classification_options() -> list[str]:
@@ -88,9 +83,9 @@ def render_mapping_review(
     st.header("Account mapping and financial statement review")
     st.caption(
         "Suggestions are decision support only. Nothing is approved automatically. "
-        "The mapping database is held in a temporary session folder; use Reset to delete it."
+        "Entity profiles, mapping approvals and audit history are retained in a local SQLite database ignored by Git."
     )
-    if st.button("Reset and delete session mapping data", key="reset_mapping_session"):
+    if st.button("Switch reporting profile", key="reset_mapping_session"):
         _clear_session_database()
         st.rerun()
 
@@ -101,8 +96,41 @@ def render_mapping_review(
         st.warning("Mapping and statement preparation are blocked until the current-period Trial Balance normaliser status is Ready.")
         return
 
-    db_path = Path(st.session_state["mis_mapping_db"]) if "mis_mapping_db" in st.session_state else None
-    if db_path is None or "mis_mapping_profile" not in st.session_state:
+    db_path = _session_database()
+    if "mis_mapping_profile" not in st.session_state:
+        with connect_database(db_path) as con:
+            saved_profiles = con.execute(
+                """SELECT p.profile_id, p.entity_id, e.legal_name, e.entity_type,
+                          p.accounting_framework, p.presentation_profile,
+                          p.presentation_currency, p.notes
+                   FROM reporting_profiles p JOIN entities e ON e.entity_id=p.entity_id
+                   WHERE p.applicability_confirmed=1 ORDER BY e.legal_name, p.profile_id"""
+            ).fetchall()
+        if saved_profiles:
+            st.subheader("Resume an existing reporting profile")
+            profile_options = {int(row["profile_id"]): row for row in saved_profiles}
+            chosen_profile = st.selectbox(
+                "Saved entity / reporting profile", options=list(profile_options),
+                format_func=lambda key: (
+                    f"{profile_options[key]['legal_name']} · "
+                    f"{profile_options[key]['presentation_profile']} · "
+                    f"{profile_options[key]['presentation_currency']}"
+                ),
+                key="mis_saved_reporting_profile",
+            )
+            if st.button("Load saved profile and mappings", key="load_saved_reporting_profile"):
+                row = profile_options[chosen_profile]
+                st.session_state["mis_mapping_profile"] = {
+                    "entity_id": int(row["entity_id"]), "profile_id": int(row["profile_id"]),
+                    "entity": row["legal_name"], "entity_type": row["entity_type"],
+                    "framework": row["accounting_framework"],
+                    "presentation": row["presentation_profile"],
+                    "currency": row["presentation_currency"],
+                    "division": _division(row["presentation_profile"]),
+                    "first_financial_statements": bool(row["notes"] and "first financial statements" in row["notes"].lower()),
+                }
+                st.session_state["mis_mapping_created"] = True
+                st.rerun()
         st.subheader("1. Confirm the reporting profile")
         with st.form("mis_reporting_profile_form"):
             entity = st.text_input("Legal entity name", value=entity_name or "")
@@ -125,7 +153,7 @@ def render_mapping_review(
                 "I have verified the entity type, accounting framework and presentation requirements.",
                 value=False,
             )
-            submitted = st.form_submit_button("Create session reporting profile")
+            submitted = st.form_submit_button("Create and save reporting profile")
         if submitted:
             if not entity.strip() or not reviewer.strip():
                 st.error("Entity name and reviewer identity are required.")
