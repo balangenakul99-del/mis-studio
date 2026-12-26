@@ -22,6 +22,8 @@ class ComparativeLine:
     comparative_amount: Decimal
     variance: Decimal
     variance_percent: Decimal | None
+    current_source_refs: tuple[str, ...] = ()
+    comparative_source_refs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -77,5 +79,6 @@ def build_comparative_statements(
         result.append(ComparativeLine(
             key[0], key[1], key[2], key[3], key[4], key[5],
             current_amount, prior_amount, variance, pct,
+            this.source_refs if this else (), prior.source_refs if prior else (),
         ))
     return ComparativeStatements(current, comparative, tuple(result))
