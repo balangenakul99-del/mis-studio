@@ -62,15 +62,15 @@ def _docx_table(headers, rows) -> str:
 def render_docx(package: ReportPackage) -> bytes:
     """Create an editable Word report using only Python's standard library."""
     body = [
-        _docx_paragraph("MIS Studio — Management Information Report", "Title"),
-        _docx_paragraph(package.context.entity_name or "Entity not supplied", "Subtitle"),
-        _docx_paragraph(package.context.period_label or "Reporting period not supplied", "Subtitle"),
-        _docx_paragraph("DRAFT — NOT FOR FILING OR SIGN-OFF", "Subtitle"),
-        _docx_paragraph("Report metadata", "Heading1"),
+        _docx_paragraph("MIS Studio — Management Information Report", style="Title"),
+        _docx_paragraph(package.context.entity_name or "Entity not supplied", style="Subtitle"),
+        _docx_paragraph(package.context.period_label or "Reporting period not supplied", style="Subtitle"),
+        _docx_paragraph("DRAFT — NOT FOR FILING OR SIGN-OFF", style="Subtitle"),
+        _docx_paragraph("Report metadata", style="Heading1"),
         _docx_table(["Field", "Value"], _metadata(package)),
     ]
     for name, frame in _sections(package):
-        body.append(_docx_paragraph(name, "Heading1"))
+        body.append(_docx_paragraph(name, style="Heading1"))
         if frame.empty:
             body.append(_docx_paragraph("No rows available."))
             continue
