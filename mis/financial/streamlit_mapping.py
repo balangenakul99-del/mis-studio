@@ -14,8 +14,8 @@ from mis.financial.comparative import build_comparative_statements
 from mis.financial.ratios import analyse_ratios
 from mis.financial.reporting import build_report_frames
 from mis.reporting import (
-    ReportRunContext, build_report_package, render_excel, render_pdf,
-    render_powerpoint, render_word,
+    ReportRunContext, build_report_package, report_content_fingerprint,
+    render_excel, render_pdf, render_powerpoint, render_word,
 )
 from mis.financial.review_store import (
     REVIEW_FIELDS, default_review_database_path, load_review_decisions,
@@ -524,7 +524,7 @@ def render_mapping_review(
             st.success(f"Saved {saved_count} reviewer decision(s) locally.")
         frames["Evidence & Review"] = edited_evidence.drop(columns=["Review Key"])
         st.subheader("7. Download draft reports")
-        st.caption("All four formats are generated from one report snapshot. Choose the intended audience; the detailed view retains statement lines and evidence, while the executive view focuses on headline metrics and analysis. All outputs remain drafts.")
+        st.caption("Generate all four formats together from one captured report snapshot. Downloads reuse that exact run until source data, mappings, reviewer decisions or the selected view changes.")
         report_view_options = {
             "Combined — all sections": "combined",
             "Executive / board": "executive",
@@ -547,41 +547,80 @@ def render_mapping_review(
         mapping_fingerprint = sha256(
             json.dumps(approved_map, sort_keys=True, default=str).encode("utf-8")
         ).hexdigest()
-        report_context = ReportRunContext(
-            calculation_version="financial-mis-engine-v1",
-            generated_at=datetime.now(timezone.utc),
-            entity_name=profile["entity"],
-            period_label=period or None,
-            currency=profile["currency"],
-            reporting_profile=profile["presentation"],
-            mapping_profile_id=str(profile["profile_id"]),
-            mapping_version=mapping_fingerprint,
-            source_workbook_sha256=snapshot.source_file_sha256,
-            source_snapshot_ids=source_snapshot_ids,
-            included_schedules=tuple(item.schedule_name for item in source_snapshots),
-            report_view=report_view,
-        )
-        report_package = build_report_package(report_context, frames)
-        excel_bytes = render_excel(report_package)
-        pdf_bytes = render_pdf(report_package)
-        word_bytes = render_word(report_package)
-        powerpoint_bytes = render_powerpoint(report_package)
-        st.download_button(
-            "Download MIS report — Excel", data=excel_bytes,
-            file_name=f"MIS_Studio_Draft_Report_{report_view}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        )
-        st.download_button(
-            "Download MIS report — PDF", data=pdf_bytes,
-            file_name=f"MIS_Studio_Draft_Report_{report_view}.pdf", mime="application/pdf",
-        )
-        st.download_button(
-            "Download management report — Word", data=word_bytes,
-            file_name=f"MIS_Studio_Draft_Report_{report_view}.docx",
-            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        )
-        st.download_button(
-            "Download executive presentation — PowerPoint", data=powerpoint_bytes,
-            file_name=f"MIS_Studio_Draft_Report_{report_view}.pptx",
-            mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        )
+        report_inputs = {
+            "entity_name": profile["entity"],
+            "period_label": period or None,
+            "currency": profile["currency"],
+            "reporting_profile": profile["presentation"],
+            "mapping_profile_id": str(profile["profile_id"]),
+            "mapping_version": mapping_fingerprint,
+            "source_workbook_sha256": snapshot.source_file_sha256,
+            "source_snapshot_ids": source_snapshot_ids,
+            "included_schedules": tuple(item.schedule_name for item in source_snapshots),
+            "report_view": report_view,
+        }
+        report_cache_key = report_content_fingerprint(frames, inputs=report_inputs)
+
+        if st.button(
+            "Generate / refresh all four draft reports",
+            type="primary",
+            key="generate_mis_report_package",
+        ):
+            report_context = ReportRunContext(
+                calculation_version="financial-mis-engine-v1",
+                generated_at=datetime.now(timezone.utc),
+                entity_name=profile["entity"],
+                period_label=period or None,
+                currency=profile["currency"],
+                reporting_profile=profile["presentation"],
+                mapping_profile_id=str(profile["profile_id"]),
+                mapping_version=mapping_fingerprint,
+                source_workbook_sha256=snapshot.source_file_sha256,
+                source_snapshot_ids=source_snapshot_ids,
+                included_schedules=tuple(item.schedule_name for item in source_snapshots),
+                report_view=report_view,
+            )
+            report_package = build_report_package(report_context, frames)
+            st.session_state["mis_report_artifacts"] = {
+                "cache_key": report_cache_key,
+                "run_id": report_context.report_run_id,
+                "generated_at": report_context.generated_at.isoformat(),
+                "report_view": report_view,
+                "excel": render_excel(report_package),
+                "pdf": render_pdf(report_package),
+                "word": render_word(report_package),
+                "powerpoint": render_powerpoint(report_package),
+            }
+
+        report_artifacts = st.session_state.get("mis_report_artifacts")
+        if report_artifacts and report_artifacts.get("cache_key") == report_cache_key:
+            st.caption(
+                f"Generated: {report_artifacts['generated_at']} · "
+                f"Report Run ID: {report_artifacts['run_id']}"
+            )
+            st.download_button(
+                "Download MIS report — Excel",
+                data=report_artifacts["excel"],
+                file_name=f"MIS_Studio_Draft_Report_{report_view}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+            st.download_button(
+                "Download MIS report — PDF",
+                data=report_artifacts["pdf"],
+                file_name=f"MIS_Studio_Draft_Report_{report_view}.pdf",
+                mime="application/pdf",
+            )
+            st.download_button(
+                "Download management report — Word",
+                data=report_artifacts["word"],
+                file_name=f"MIS_Studio_Draft_Report_{report_view}.docx",
+                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+            st.download_button(
+                "Download executive presentation — PowerPoint",
+                data=report_artifacts["powerpoint"],
+                file_name=f"MIS_Studio_Draft_Report_{report_view}.pptx",
+                mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            )
+        else:
+            st.info("Generate the four reports to capture a shared, consistent report run. Any change to the source, mappings, reviewer decisions or report view requires a fresh run.")
