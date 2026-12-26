@@ -205,7 +205,7 @@ class FormulaEngineTests(unittest.TestCase):
                 "Acc. Depreciation on Disposals": 20,
             })],
             "Sales": [record("Sales", 6, {
-                "Taxable Value": 1000, "CGST": 90, "SGST": 90, "IGST": 0,
+                "Customer Name": "Customer A", "Taxable Value": 1000, "CGST": 90, "SGST": 90, "IGST": 0,
             })],
         }
         calculated, findings = validate_and_calculate(schedules, date(2026, 12, 31))
