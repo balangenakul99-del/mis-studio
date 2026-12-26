@@ -86,7 +86,8 @@ class ReportRendererTests(unittest.TestCase):
                     if name.endswith((".xml", ".rels")):
                         ElementTree.fromstring(archive.read(name))
                     if name.endswith(".rels"):
-                        base = posixpath.dirname(name).removesuffix("/_rels")
+                        rel_dir = posixpath.dirname(name)
+                        base = "" if rel_dir == "_rels" else rel_dir.removesuffix("/_rels")
                         root = ElementTree.fromstring(archive.read(name))
                         for relationship in root:
                             if relationship.attrib.get("TargetMode") == "External":
