@@ -89,11 +89,11 @@ Phase 3's draft financial MIS engine is implemented. Repository evidence does no
 
 ## Current implementation status
 
-- P4.0 inspection and interface mapping: starting.
-- P4.1 shared report model: not started.
-- P4.2 Excel: existing export to inspect/reuse.
-- P4.3 PDF/Word: PDF exists in Phase 3; Word not yet verified.
-- P4.4 PowerPoint: not yet verified.
+- P4.0 inspection and interface mapping: completed; see `docs/PHASE4_INTERFACE_MAP.md`.
+- P4.1 shared report model: in progress; immutable `ReportRunContext` contract and unit tests added.
+- P4.2 Excel: existing export inspected; renderer adaptation not started.
+- P4.3 PDF/Word: PDF export inspected; Word renderer not started.
+- P4.4 PowerPoint: no renderer currently present; dependency strategy pending.
 - P4.5 consistency QA: not started.
 
 This plan records the original agreed Phase 4 scope. The broader cash-flow, equity-statement and statutory-disclosure expansion from the earlier provisional draft is not part of Phase 4 unless separately approved.
