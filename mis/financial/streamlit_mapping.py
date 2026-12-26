@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
 
 import pandas as pd
 import streamlit as st
@@ -9,7 +12,8 @@ import streamlit as st
 from mis.financial.commentary import generate_commentary
 from mis.financial.comparative import build_comparative_statements
 from mis.financial.ratios import analyse_ratios
-from mis.financial.reporting import build_report_frames, export_excel, export_pdf
+from mis.financial.reporting import build_report_frames
+from mis.reporting import ReportRunContext, build_report_package, render_excel, render_pdf
 from mis.financial.review_store import (
     REVIEW_FIELDS, default_review_database_path, load_review_decisions,
     make_review_key, save_review_decisions,
@@ -518,14 +522,33 @@ def render_mapping_review(
         frames["Evidence & Review"] = edited_evidence.drop(columns=["Review Key"])
         st.subheader("7. Download draft reports")
         st.caption("Exports include control totals, comparative analysis, ratios, commentary, source evidence and review fields. They remain draft outputs.")
-        excel_bytes = export_excel(
-            frames, entity=profile["entity"], period=period,
-            profile=profile["presentation"],
+        source_snapshots = tuple(
+            item for item in (snapshot, comparative_snapshot) if item is not None
         )
-        pdf_bytes = export_pdf(
-            frames, entity=profile["entity"], period=period,
-            profile=profile["presentation"],
+        source_snapshot_ids = tuple(
+            f"{item.schedule_name}:{item.source_file_sha256 or 'hash-unavailable'}"
+            for item in source_snapshots
         )
+        mapping_fingerprint = sha256(
+            json.dumps(approved_map, sort_keys=True, default=str).encode("utf-8")
+        ).hexdigest()
+        report_context = ReportRunContext(
+            calculation_version="financial-mis-engine-v1",
+            generated_at=datetime.now(timezone.utc),
+            entity_name=profile["entity"],
+            period_label=period or None,
+            currency=profile["currency"],
+            reporting_profile=profile["presentation"],
+            mapping_profile_id=str(profile["profile_id"]),
+            mapping_version=mapping_fingerprint,
+            source_workbook_sha256=snapshot.source_file_sha256,
+            source_snapshot_ids=source_snapshot_ids,
+            included_schedules=tuple(item.schedule_name for item in source_snapshots),
+            report_view="combined",
+        )
+        report_package = build_report_package(report_context, frames)
+        excel_bytes = render_excel(report_package)
+        pdf_bytes = render_pdf(report_package)
         st.download_button(
             "Download MIS report — Excel", data=excel_bytes,
             file_name="MIS_Studio_Draft_Report.xlsx",
