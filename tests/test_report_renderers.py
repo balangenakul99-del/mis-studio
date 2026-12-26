@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timezone
 from io import BytesIO
+import posixpath
 from zipfile import ZipFile
 from xml.etree import ElementTree
 
@@ -76,6 +77,22 @@ class ReportRendererTests(unittest.TestCase):
             slide_text = " ".join(archive.read(name).decode("utf-8") for name in archive.namelist() if name.startswith("ppt/slides/slide") and name.endswith(".xml"))
         self.assertIn("1000", slide_text)
         self.assertIn(self.package.context.report_run_id, slide_text)
+
+    def test_office_packages_have_well_formed_xml_and_resolvable_relationships(self):
+        for payload in (render_word(self.package), render_powerpoint(self.package)):
+            with ZipFile(BytesIO(payload)) as archive:
+                names = set(archive.namelist())
+                for name in names:
+                    if name.endswith((".xml", ".rels")):
+                        ElementTree.fromstring(archive.read(name))
+                    if name.endswith(".rels"):
+                        base = posixpath.dirname(name).removesuffix("/_rels")
+                        root = ElementTree.fromstring(archive.read(name))
+                        for relationship in root:
+                            if relationship.attrib.get("TargetMode") == "External":
+                                continue
+                            target = posixpath.normpath(posixpath.join(base, relationship.attrib["Target"]))
+                            self.assertIn(target, names, f"{name} references missing {target}")
 
 if __name__ == "__main__":
     unittest.main()
