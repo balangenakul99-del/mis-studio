@@ -9,6 +9,15 @@ def record(sheet, row, values):
     return {"source_sheet": sheet, "source_row": row, "values": values}
 
 
+def salary_formulas(row):
+    return {
+        "Actual Gross": f'=IF(COUNTA(T{row}:AD{row})=0,"",SUM(T{row}:AD{row}))',
+        "Gross Income": f'=IF(COUNTA(AF{row}:AS{row})=0,"",SUM(AF{row}:AP{row},AR{row}:AS{row}))',
+        "Gross Deduction": f'=IF(COUNTA(AU{row}:BD{row})=0,"",SUM(AU{row}:BD{row}))',
+        "Net Amount": f'=IF(OR(AT{row}="",BE{row}=""),"",AT{row}-BE{row})',
+    }
+
+
 class TypedValueTests(unittest.TestCase):
     def test_decimal_parsing_preserves_zero_and_negative_parentheses(self):
         self.assertEqual(parse_decimal(0), Decimal("0"))
@@ -38,13 +47,14 @@ class FormulaEngineTests(unittest.TestCase):
         schedules = {
             "Salary_Register": [
                 record("Salary_Register", 6, {
+                    **salary_formulas(6), "ID": "EMP-001",
                     "Actual Basic": 20000, "Actual DA": 2000,
                     "Basic": 20000, "DA": 2000, "Overtime/Pib": 2500, "Diff.Basic": 400,
                     "PF": 1800, "ESI": 0, "PT": 200, "IT": 500, "LWF": 100,
                     "Other Deduction": 0, "Food": 300, "Loan": 1000,
                     "Advance": 500, "Deduction 1": 150,
                 }),
-                record("Salary_Register", 7, {"Basic": 0}),
+                record("Salary_Register", 7, {**salary_formulas(7), "ID": "EMP-002", "Basic": 0}),
                 record("Salary_Register", 8, {}),
             ]
         }
@@ -59,6 +69,38 @@ class FormulaEngineTests(unittest.TestCase):
         self.assertIsNone(rows[1]["values"]["Net Amount"])
         self.assertIsNone(rows[2]["values"]["Actual Gross"])
         self.assertIsNone(rows[2]["values"]["Gross Income"])
+
+    def test_targeted_sales_and_payroll_findings(self):
+        schedules = {
+            "Sales": [record("Sales", 12, {
+                "Invoice No": "INV-12", "Customer Name": " ", "Taxable Value": 100,
+            })],
+            "Salary_Register": [record("Salary_Register", 18, {
+                **salary_formulas(18),
+                "ID": "", "Name": "Employee A", "PF A/c No.": "PF-001", "UAN No": "UAN-001",
+                "Basic": 15000, "DA": 0, "PF": 0,
+                "Net Amount": '=IF(OR(AT18="",BE18=""),"",AT18-BE18+100)',
+            })],
+        }
+        _calculated, findings = validate_and_calculate(schedules, None)
+        self.assertEqual(
+            [item["code"] for item in findings],
+            [
+                "SALES_CUSTOMER_NAME_MISSING",
+                "PAYROLL_EMPLOYEE_ID_MISSING",
+                "PAYROLL_GROSS_NET_FORMULA_MISMATCH",
+                "PAYROLL_PF_DEDUCTION_MISSING",
+            ],
+        )
+        self.assertEqual([item["row"] for item in findings], [12, 18, 18, 18])
+
+    def test_salary_pf_is_not_flagged_when_deduction_is_present(self):
+        schedules = {"Salary_Register": [record("Salary_Register", 19, {
+            **salary_formulas(19), "ID": "EMP-019", "Name": "Employee B",
+            "PF A/c No.": "PF-019", "Basic": 15000, "DA": 0, "PF": 1800,
+        })]}
+        _calculated, findings = validate_and_calculate(schedules, None)
+        self.assertEqual(findings, [])
 
     def test_party_ageing_only_checks_bucket_total(self):
         buckets = {"0-45": 100, "46-90": 50, "91-180": 25, "181-365": 10, "Remaining (Oldest)": 15}
