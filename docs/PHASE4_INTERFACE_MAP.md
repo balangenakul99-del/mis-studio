@@ -1,0 +1,63 @@
+# Phase 4 — Existing Reporting Interface Map
+
+Branch: `feature/phase4-complete-mis-reporting`
+Inspection baseline: Phase 3 head `4c18dfa82b7be5b93d9197126493183cd9f4f161`
+Inspection updated: 2026-12-26
+
+## Existing data path
+
+1. `app.py` generates and downloads the v1.3 blank workbook.
+2. `import_client_workbook()` validates the uploaded workbook and returns the client import result, including entity profile, schedule status, extracted schedules, independently recalculated schedules, audit records, findings and source workbook SHA-256.
+3. `normalize_client_workbook_trial_balances()` creates current and optional comparative TB snapshots with source rows, source workbook hashes, normaliser status and findings.
+4. `render_mapping_review()` obtains an explicitly confirmed reporting profile, human-reviewed/approved mappings and builds:
+   - `FinancialStatements` via `build_financial_statements()`;
+   - optional comparative statements via `build_comparative_statements()`;
+   - ratios via `analyse_ratios()`;
+   - rule-based commentary via `generate_commentary()`.
+5. `build_report_frames()` converts these results into format-neutral pandas frames: Summary, Balance Sheet, Profit and Loss, Comparatives, Ratios, Commentary, Evidence & Review and Exceptions. The UI may append Schedule III Face.
+6. `export_excel()` and `export_pdf()` render the frames into downloadable files.
+
+## Reusable components and current gaps
+
+| Area | Existing capability | Phase 4 gap |
+|---|---|---|
+| Import/provenance | v1.3 importer, source workbook SHA-256, source sheet/row refs, schedule status | No durable immutable report-run manifest tying all sources and versions together |
+| Financial statements | Draft BS/P&L from approved mappings | Existing output must be reused; do not introduce a second calculation engine |
+| Comparatives | Current vs immediately preceding supplied TB | No inferred missing periods; report must label absent comparisons |
+| Ratios/commentary | Formula-labelled ratios and investigation prompts | Not a complete operational/sector KPI analysis layer |
+| Evidence/review | Local SQLite reviewer decisions; source refs and review status | Export needs a consistent frozen review snapshot |
+| Excel | Existing multi-sheet Excel export | Enhance from shared report model; preserve current fields |
+| PDF | Existing ReportLab PDF export | Enhance from shared report model; layout/long-table QA needed |
+| Word | No DOCX renderer found; `python-docx` is not in requirements | Build only if available/approved dependency strategy; no new package silently |
+| PowerPoint | No PPTX renderer found; `python-pptx` is not in requirements | Build only if available/approved dependency strategy; no new package silently |
+| Statutory analysis | Importer extracts schedules and recomputes supported arithmetic checks | Phase 2 analysis acceptance not evidenced; do not invent conclusions in reports |
+| Streamlit integration | Financial reporting UI is inside `render_mapping_review()` | Add report generation from a single captured context/snapshot, not separate recalculations |
+
+## Report-run context contract
+
+P4.0 adds `mis.reporting.context.ReportRunContext`, a frozen standard-library dataclass. It records:
+- entity and reporting period metadata;
+- currency and confirmed presentation profile;
+- source workbook SHA-256 and source snapshot identifiers;
+- mapping profile/version and calculation version;
+- included schedules, report view and timezone-aware generation timestamp.
+
+The context is metadata only; it does not duplicate or mutate the validated source snapshot. Its stable SHA-256 run ID identifies the exact context and is not a security signature.
+
+## Gaps and guardrails
+
+- The current Streamlit upload/import result is session-scoped. Do not imply durable snapshot retention.
+- The mapping workflow stores local profile/mapping data; reviewer decisions are stored separately in a local SQLite database. Capture the selected profile and reviewer state consistently at report generation.
+- Phase 1 integration acceptance and Phase 2 statutory analysis completion are not proven by this repository inspection. P4 can build against verified Phase 3 statements and synthetic fixtures, but unsupported statutory sections must say Not Available / Not Applicable with a reason.
+- Existing Excel/PDF functions should be reused and adapted around the shared report model. Do not duplicate financial calculations in renderers.
+- Word and PowerPoint require dependencies not currently listed in `requirements.txt`. The implementation must first evaluate available installed packages and standard-library alternatives; adding dependencies requires user approval.
+- No actual client workbook, payroll identifier, client report or local database belongs in tests or GitHub.
+
+## Immediate implementation sequence
+
+1. Introduce and test the immutable report-run context (completed in the current Phase 4 branch).
+2. Build a format-neutral report package that binds the context to the existing statement/comparative/ratio/commentary/evidence outputs.
+3. Add renderer adapters for Excel and PDF, preserving existing output content and adding run metadata.
+4. Add Word and PowerPoint renderers only after the dependency strategy is confirmed.
+5. Wire one Streamlit report-generation action to build the report package once and render all formats from that package.
+6. Add cross-format value/period/source/review consistency tests.
