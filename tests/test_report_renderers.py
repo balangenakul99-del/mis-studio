@@ -62,12 +62,14 @@ class ReportRendererTests(unittest.TestCase):
             document = ElementTree.fromstring(archive.read("word/document.xml"))
         namespace = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
         for table in document.findall(".//w:tbl", namespace):
+            first_row = table.find("w:tr", namespace)
+            self.assertIsNotNone(first_row)
             widths = [
-                int(cell_width.attrib["{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w"])
-                for cell_width in table.findall(".//w:tcW", namespace)
+                int(cell.find("w:tcPr/w:tcW", namespace).attrib["{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w"])
+                for cell in first_row.findall("w:tc", namespace)
             ]
             self.assertTrue(widths)
-            self.assertLessEqual(sum(widths[:12]), 15398)
+            self.assertLessEqual(sum(widths), 15398)
 
     def test_powerpoint_contains_a_slide_for_each_report_section(self):
         payload = render_powerpoint(self.package)
