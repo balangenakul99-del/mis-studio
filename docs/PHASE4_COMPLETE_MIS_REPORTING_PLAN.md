@@ -1,6 +1,6 @@
 # MIS Studio — Phase 4 MIS Reporting Engine
 
-Status: **Approved scope — implementation starting**
+Status: **Approved scope — implementation in progress**
 Branch: `feature/phase4-complete-mis-reporting`
 Base: Phase 3 verified draft financial MIS engine (`4c18dfa82b7be5b93d9197126493183cd9f4f161`)
 
@@ -92,8 +92,8 @@ Phase 3's draft financial MIS engine is implemented. Repository evidence does no
 - P4.0 inspection and interface mapping: completed; see `docs/PHASE4_INTERFACE_MAP.md`.
 - P4.1 shared report model: initial implementation added — immutable `ReportRunContext` and isolated `ReportPackage` with unit tests.
 - P4.2 Excel: adapter now renders the shared package and embeds report-run metadata; wired into the Streamlit download flow.
-- P4.3 PDF/Word: PDF adapter now renders the same package and run ID; Word renderer remains pending.
-- P4.4 PowerPoint: no renderer currently present; dependency strategy pending.
-- P4.5 consistency QA: automated Excel/PDF smoke tests added; full cross-format consistency remains pending.
+- P4.3 PDF/Word: PDF and editable DOCX renderers now render the same package and run ID; DOCX uses standard-library OOXML generation with no new dependency.
+- P4.4 PowerPoint: editable PPTX renderer now renders the same package, includes a provenance slide and section slides, and is wired to Streamlit; dense tables are intentionally condensed with detailed rows retained in Excel/Word.
+- P4.5 consistency QA: Excel/PDF smoke tests plus DOCX/PPTX package/XML tests are added; full cross-format value/period/source/review consistency and Office application compatibility remain pending.
 
 This plan records the original agreed Phase 4 scope. The broader cash-flow, equity-statement and statutory-disclosure expansion from the earlier provisional draft is not part of Phase 4 unless separately approved.
