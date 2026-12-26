@@ -42,7 +42,7 @@ P4.0 adds `mis.reporting.context.ReportRunContext`, a frozen standard-library da
 - mapping profile/version and calculation version;
 - included schedules, report view and timezone-aware generation timestamp.
 
-The context is metadata only; it does not duplicate or mutate the validated source snapshot. Its stable SHA-256 run ID identifies the exact context and is not a security signature.
+The context is metadata only; it does not duplicate or mutate the validated source snapshot. Its stable SHA-256 run ID identifies the exact context and is not a security signature. `ReportPackage` binds the context to copied pandas section frames; renderers receive fresh copies so one renderer cannot mutate another renderer's data.
 
 ## Gaps and guardrails
 
@@ -55,9 +55,9 @@ The context is metadata only; it does not duplicate or mutate the validated sour
 
 ## Immediate implementation sequence
 
-1. Introduce and test the immutable report-run context (completed in the current Phase 4 branch).
-2. Build a format-neutral report package that binds the context to the existing statement/comparative/ratio/commentary/evidence outputs.
-3. Add renderer adapters for Excel and PDF, preserving existing output content and adding run metadata.
-4. Add Word and PowerPoint renderers only after the dependency strategy is confirmed.
-5. Wire one Streamlit report-generation action to build the report package once and render all formats from that package.
-6. Add cross-format value/period/source/review consistency tests.
+1. Introduce and test the immutable report-run context (completed).
+2. Build and test the format-neutral report package with renderer isolation (completed).
+3. Add Excel and PDF adapters with a shared Report Run ID and metadata sheet/section (implemented).
+4. Wire the existing Streamlit report download flow to build one package and render Excel/PDF from it (implemented).
+5. Add Word and PowerPoint renderers only after the dependency strategy is confirmed (pending).
+6. Add cross-format value/period/source/review consistency tests and complete regression QA (pending).
