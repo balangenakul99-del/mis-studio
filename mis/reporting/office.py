@@ -1,8 +1,7 @@
 """Dependency-free DOCX and PPTX renderers for the shared report package.
 
-The OOXML packages intentionally use simple, editable paragraphs, tables and
-text boxes. They preserve report content without adding an office-library
-dependency; advanced themes/charts can be added if the presentation spec grows.
+The OOXML packages use editable Word tables and PowerPoint cell/bar shapes,
+preserving report content without an additional office-library dependency.
 """
 from __future__ import annotations
 
