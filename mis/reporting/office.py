@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
-from xml.etree.ElementTree import Element, SubElement, tostring
 from xml.sax.saxutils import escape
 
 from .package import ReportPackage
@@ -144,7 +143,10 @@ def render_pptx(package: ReportPackage) -> bytes:
         "DRAFT — NOT FOR FILING OR SIGN-OFF",
         "Report Run ID: " + package.context.report_run_id,
     ])]
-    slides.append(("Report provenance", [f"{key}: {value}" for key, value in _metadata(package)]))
+    provenance = [f"{key}: {value}" for key, value in _metadata(package)]
+    for start in range(0, len(provenance), 10):
+        part = start // 10 + 1
+        slides.append((f"Report provenance {part}", provenance[start:start + 10]))
     for name, frame in _sections(package):
         lines = []
         if frame.empty:
