@@ -135,6 +135,19 @@ def _ppt_text_shape(shape_id: int, text: str, y: int, *, title: bool = False) ->
     )
 
 
+def _ppt_columns(name: str, columns) -> list[str]:
+    preferred = {
+        "Summary": ["Metric", "Amount"],
+        "Balance Sheet": ["Particulars", "Presentation Line", "Note Group", "Sub-note Group", "Current / Non-current", "Amount", "Source References"],
+        "Profit and Loss": ["Particulars", "Presentation Line", "Note Group", "Sub-note Group", "Amount", "Source References"],
+        "Comparatives": ["Presentation Line", "Current Period", "Previous Period", "Variance", "Variance %", "Current Source References", "Comparative Source References"],
+        "Ratios": ["Ratio / KPI", "Current", "Comparative", "Unit", "Formula", "Status"],
+        "Evidence & Review": ["Type", "Observation / Metric", "Value", "Formula / Rule", "Period", "Source References", "Reviewer Status"],
+        "Exceptions": ["Period", "Ledger Code", "Ledger Name", "Source Sheet", "Source Row", "Closing Net", "Reason"],
+    }
+    selected = preferred.get(name, list(columns)[:8])
+    return [column for column in selected if column in columns]
+
 def render_pptx(package: ReportPackage) -> bytes:
     """Create an editable PowerPoint deck with one slide per report section."""
     slides = [("Executive overview", [
@@ -148,12 +161,14 @@ def render_pptx(package: ReportPackage) -> bytes:
         part = start // 10 + 1
         slides.append((f"Report provenance {part}", provenance[start:start + 10]))
     for name, frame in _sections(package):
-        headers = [_text(column) for column in frame.columns]
+        selected = _ppt_columns(name, list(frame.columns))
+        headers = [_text(column) for column in selected]
+        positions = [frame.columns.get_loc(column) for column in selected]
         rows = list(frame.itertuples(index=False, name=None))
         chunks = [rows[start:start + 10] for start in range(0, len(rows), 10)] or [[]]
         for part, chunk in enumerate(chunks, start=1):
-            lines = ["No rows available."] if frame.empty else [" | ".join(headers[:6])]
-            lines.extend(" | ".join(_text(value) for value in row[:6]) for row in chunk)
+            lines = ["No rows available."] if frame.empty else [" | ".join(headers)]
+            lines.extend(" | ".join(_text(row[position]) for position in positions) for row in chunk)
             slide_title = name if len(chunks) == 1 else f"{name} ({part})"
             slides.append((slide_title, lines))
     out = BytesIO()
