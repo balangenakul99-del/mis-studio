@@ -13,7 +13,10 @@ from mis.financial.commentary import generate_commentary
 from mis.financial.comparative import build_comparative_statements
 from mis.financial.ratios import analyse_ratios
 from mis.financial.reporting import build_report_frames
-from mis.reporting import ReportRunContext, build_report_package, render_excel, render_pdf
+from mis.reporting import (
+    ReportRunContext, build_report_package, render_excel, render_pdf,
+    render_powerpoint, render_word,
+)
 from mis.financial.review_store import (
     REVIEW_FIELDS, default_review_database_path, load_review_decisions,
     make_review_key, save_review_decisions,
@@ -549,6 +552,8 @@ def render_mapping_review(
         report_package = build_report_package(report_context, frames)
         excel_bytes = render_excel(report_package)
         pdf_bytes = render_pdf(report_package)
+        word_bytes = render_word(report_package)
+        powerpoint_bytes = render_powerpoint(report_package)
         st.download_button(
             "Download MIS report — Excel", data=excel_bytes,
             file_name="MIS_Studio_Draft_Report.xlsx",
@@ -557,4 +562,14 @@ def render_mapping_review(
         st.download_button(
             "Download MIS report — PDF", data=pdf_bytes,
             file_name="MIS_Studio_Draft_Report.pdf", mime="application/pdf",
+        )
+        st.download_button(
+            "Download management report — Word", data=word_bytes,
+            file_name="MIS_Studio_Draft_Report.docx",
+            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        st.download_button(
+            "Download executive presentation — PowerPoint", data=powerpoint_bytes,
+            file_name="MIS_Studio_Draft_Report.pptx",
+            mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
         )
