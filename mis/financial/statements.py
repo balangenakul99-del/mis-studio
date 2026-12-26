@@ -29,6 +29,7 @@ class StatementLine:
     current_noncurrent: str | None
     amount: Decimal
     account_count: int
+    source_refs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -88,7 +89,7 @@ def build_financial_statements(
     if not profile_confirmed:
         raise ValueError("Reporting profile applicability must be explicitly confirmed.")
 
-    grouped: dict[tuple[str, str, str, str | None, str | None, str | None], list[Decimal]] = {}
+    grouped: dict[tuple[str, str, str, str | None, str | None, str | None], list[tuple[Decimal, str]]] = {}
     exceptions: list[StatementException] = []
     for row in snapshot.rows:
         key = _account_key(row.ledger_code, row.ledger_name)
@@ -119,14 +120,15 @@ def build_financial_statements(
         sub_note_group = mapping.get("sub_note_group")
         current_noncurrent = mapping.get("current_noncurrent")
         group_key = (statement, code, presentation_line, note_group, sub_note_group, current_noncurrent)
-        grouped.setdefault(group_key, []).append(amount)
+        grouped.setdefault(group_key, []).append((amount, f"{row.source_sheet}:{row.source_row}"))
 
     bs: list[StatementLine] = []
     pnl: list[StatementLine] = []
     for (statement, code, line, note, sub_note, current_noncurrent), amounts in sorted(grouped.items(), key=lambda item: tuple(str(v or "") for v in item[0])):
         classification = CLASSIFICATION_BY_CODE[code]
         item = StatementLine(statement, code, classification.label, line, note, sub_note,
-                             current_noncurrent, sum(amounts, ZERO), len(amounts))
+                             current_noncurrent, sum((amount for amount, _ in amounts), ZERO), len(amounts),
+                             tuple(source_ref for _, source_ref in amounts))
         (bs if statement == "Balance Sheet" else pnl).append(item)
 
     def element_total(lines: list[StatementLine], elements: set[str]) -> Decimal:
