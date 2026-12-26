@@ -148,18 +148,14 @@ def render_pptx(package: ReportPackage) -> bytes:
         part = start // 10 + 1
         slides.append((f"Report provenance {part}", provenance[start:start + 10]))
     for name, frame in _sections(package):
-        lines = []
-        if frame.empty:
-            lines.append("No rows available.")
-        else:
-            headers = [_text(column) for column in frame.columns]
-            lines.append(" | ".join(headers[:6]))
-            rows = list(frame.itertuples(index=False, name=None))
-            for row in rows[:10]:
-                lines.append(" | ".join(_text(value) for value in row[:6]))
-            if len(rows) > 10:
-                lines.append(f"{len(rows) - 10} additional row(s) are included in the Excel and Word reports.")
-        slides.append((name, lines))
+        headers = [_text(column) for column in frame.columns]
+        rows = list(frame.itertuples(index=False, name=None))
+        chunks = [rows[start:start + 10] for start in range(0, len(rows), 10)] or [[]]
+        for part, chunk in enumerate(chunks, start=1):
+            lines = ["No rows available."] if frame.empty else [" | ".join(headers[:6])]
+            lines.extend(" | ".join(_text(value) for value in row[:6]) for row in chunk)
+            slide_title = name if len(chunks) == 1 else f"{name} ({part})"
+            slides.append((slide_title, lines))
     out = BytesIO()
     with ZipFile(out, "w", ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", (
