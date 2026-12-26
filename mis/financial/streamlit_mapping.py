@@ -548,6 +548,7 @@ def render_mapping_review(
             json.dumps(approved_map, sort_keys=True, default=str).encode("utf-8")
         ).hexdigest()
         report_inputs = {
+            "calculation_version": "financial-mis-engine-v1",
             "entity_name": profile["entity"],
             "period_label": period or None,
             "currency": profile["currency"],
