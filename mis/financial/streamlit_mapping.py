@@ -191,7 +191,7 @@ def render_mapping_review(
                        VALUES (?, ?, ?, ?, ?, 1, ?, CURRENT_TIMESTAMP, ?)""",
                     (entity_id, framework, presentation, profile_currency,
                      financial_year_start.strip() or None, reviewer.strip(),
-                     f"Reporting period: {period or 'Not supplied'}"),
+                     f"Reporting period: {period or 'Not supplied'}; first financial statements: {first_financial_statements}"),
                 ).lastrowid
             st.session_state["mis_mapping_profile"] = {
                 "entity_id": int(entity_id), "profile_id": int(profile_id),
