@@ -309,13 +309,15 @@ def validate_and_calculate(schedules: dict[str, list[dict[str, Any]]], period_en
                     employee_id = values.get("ID")
                     if employee_id is None or (isinstance(employee_id, str) and not employee_id.strip()):
                         findings.append({"severity": "Error", "code": "PAYROLL_EMPLOYEE_ID_MISSING", "message": "Employee ID is required for each populated salary register row.", "sheet": sheet, "row": record["source_row"]})
-                    for field_name, expected_formula in _expected_salary_formulas(record["source_row"]).items():
-                        supplied_formula = values.get(field_name)
-                        if supplied_formula is None:
-                            findings.append({"severity": "Error", "code": "PAYROLL_GROSS_NET_FORMULA_MISMATCH", "message": f"{field_name} formula is missing; restore the standard gross/net calculation.", "sheet": sheet, "row": record["source_row"]})
-                        elif isinstance(supplied_formula, str) and supplied_formula.startswith("="):
-                            if "".join(supplied_formula.upper().split()) != "".join(expected_formula.upper().split()):
-                                findings.append({"severity": "Error", "code": "PAYROLL_GROSS_NET_FORMULA_MISMATCH", "message": f"{field_name} formula differs from the standard payroll calculation.", "sheet": sheet, "row": record["source_row"]})
+                    # Row 5 is the replaceable example slot and has no prefilled formulas.
+                    if record["source_row"] >= 6:
+                        for field_name, expected_formula in _expected_salary_formulas(record["source_row"]).items():
+                            supplied_formula = values.get(field_name)
+                            if supplied_formula is None:
+                                findings.append({"severity": "Error", "code": "PAYROLL_GROSS_NET_FORMULA_MISMATCH", "message": f"{field_name} formula is missing; restore the standard gross/net calculation.", "sheet": sheet, "row": record["source_row"]})
+                            elif isinstance(supplied_formula, str) and supplied_formula.startswith("="):
+                                if "".join(supplied_formula.upper().split()) != "".join(expected_formula.upper().split()):
+                                    findings.append({"severity": "Error", "code": "PAYROLL_GROSS_NET_FORMULA_MISMATCH", "message": f"{field_name} formula differs from the standard payroll calculation.", "sheet": sheet, "row": record["source_row"]})
 
                     pf_account = values.get("PF A/c No.")
                     uan = values.get("UAN No")
