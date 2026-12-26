@@ -96,7 +96,11 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
         source_file_sha256=sha256(file_bytes).hexdigest(),
     )
     try:
+        # Formula text and cached formula results are stored separately in XLSX.
+        # Keep the formula view for schema/provenance, and open a second read-only
+        # view to obtain Excel's last-calculated values for formula-driven controls.
         wb = load_workbook(BytesIO(file_bytes), read_only=True, data_only=False)
+        cached_wb = load_workbook(BytesIO(file_bytes), read_only=True, data_only=True)
     except Exception:
         result.add("Error", "WORKBOOK_UNREADABLE", "The uploaded file is not a readable Excel workbook.")
         return result
@@ -224,10 +228,30 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
             ws = wb["Control_Totals"]
             headers = FORM_HEADERS["Control_Totals"]
             records = []
+            cached_ws = cached_wb["Control_Totals"]
             for row_num, row_values in enumerate(
                 ws.iter_rows(min_row=5, max_col=len(headers), values_only=True), start=5
             ):
                 values = list(row_values)
+                cached_values = list(next(cached_ws.iter_rows(
+                    min_row=row_num, max_row=row_num, max_col=len(headers), values_only=True
+                )))
+                # Schedule Total and TB / Source Total may be Excel formulas.
+                # openpyxl does not calculate formulas; use the cached numeric
+                # result saved by Excel rather than trying to parse '=SUM(...)'.
+                for index, header in enumerate(headers):
+                    raw = values[index]
+                    if header in NUMERIC_FIELDS.get("Control_Totals", set()) and isinstance(raw, str) and raw.startswith("="):
+                        cached_value = cached_values[index]
+                        if isinstance(cached_value, (int, float)) and not isinstance(cached_value, bool):
+                            values[index] = cached_value
+                        else:
+                            result.add(
+                                "Error", "FORMULA_RESULT_UNAVAILABLE",
+                                "A formula-driven control total has no cached numeric result. Open and recalculate the workbook in Excel, then save it.",
+                                "Control_Totals", row_num,
+                            )
+                            values[index] = None
                 if all(_is_blank(v) or (header in FORMULA_FIELDS.get("Control_Totals", set())
                                         and isinstance(v, str) and v.startswith("="))
                        for header, v in zip(headers, values)):
@@ -263,3 +287,4 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
         return result
     finally:
         wb.close()
+        cached_wb.close()
