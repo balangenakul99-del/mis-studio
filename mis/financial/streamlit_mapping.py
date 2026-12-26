@@ -456,8 +456,11 @@ def render_mapping_review(
         )
         if face_rows:
             frames["Schedule III Face"] = pd.DataFrame(face_rows)
-        st.subheader("6. Download draft reports")
-        st.caption("Exports include control totals, comparative analysis where available, ratios, commentary and exceptions. They remain draft outputs.")
+        st.subheader("6. Evidence & Review")
+        st.caption("Each calculated line and rule-based observation carries its source row references, formula/rule, and blank reviewer fields. Reviewer status defaults to Pending; management explanations and comments are not generated or inferred.")
+        st.dataframe(frames["Evidence & Review"], width="stretch", hide_index=True)
+        st.subheader("7. Download draft reports")
+        st.caption("Exports include control totals, comparative analysis, ratios, commentary, source evidence and review fields. They remain draft outputs.")
         excel_bytes = export_excel(
             frames, entity=profile["entity"], period=period,
             profile=profile["presentation"],
