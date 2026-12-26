@@ -7,6 +7,7 @@ from xml.sax.saxutils import escape
 
 import pandas as pd
 from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
+from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.utils import get_column_letter
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
@@ -213,6 +214,17 @@ def export_excel(frames: dict[str, pd.DataFrame], *, entity: str, period: str, p
                 cell.fill = PatternFill("solid", fgColor="1F4E78")
                 cell.alignment = Alignment(wrap_text=True, vertical="center")
             ws.freeze_panes = "A6"
+            if ws.title == "Evidence & Review" and ws.max_row >= 6:
+                status_validation = DataValidation(
+                    type="list", formula1='"Pending,In Review,Solved"',
+                    allow_blank=False,
+                )
+                status_validation.error = "Select Pending, In Review or Solved."
+                status_validation.errorTitle = "Invalid reviewer status"
+                status_validation.prompt = "Update this status after reviewer assessment."
+                status_validation.promptTitle = "Reviewer status"
+                ws.add_data_validation(status_validation)
+                status_validation.add(f"H6:H{ws.max_row}")
             ws.auto_filter.ref = f"A5:{get_column_letter(ws.max_column)}{ws.max_row}"
             for column in ws.columns:
                 letter = get_column_letter(column[0].column)
