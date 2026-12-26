@@ -19,10 +19,10 @@ st.set_page_config(page_title="MIS Studio", page_icon="📊", layout="wide")
 
 st.title("MIS Studio")
 st.caption("Professional management reporting · Client workbook validation and Trial Balance integrity review")
-st.info("Phase 3.4 · Source-linked financial statements, comparative analysis, evidence and reviewer schedules, with draft Excel/PDF exports. Suggestions are never auto-approved; statutory conclusions and sign-off are not generated.")
+st.info("Phase 4 · Shared report-run engine for draft Excel, PDF, editable Word and PowerPoint outputs. Reports use approved mappings and reviewer evidence; unsupported statutory areas remain clearly unavailable. No mapping is auto-approved and no filing or sign-off conclusion is generated.")
 
 st.header("Client Data Collection Workbook")
-st.caption("Validation and preview of MIS_CLIENT_INPUT_V1 workbooks. The uploaded workbook is not modified. If you opt into mapping review, ledger identifiers and mapping decisions are held in a temporary session database; they are not written to a permanent application database.")
+st.caption("Validation and preview of MIS_CLIENT_INPUT_V1 workbooks. The uploaded workbook is not modified. Uploaded schedules remain in the active session. Reporting profiles, mapping approvals and mapping audit history are saved in a local Git-ignored SQLite database under data/ on the machine running the app.")
 
 @st.cache_data
 def get_base_client_workbook():
@@ -258,7 +258,7 @@ if client_result is not None:
             period=str(client_result.entity_profile.get("Financial year") or ""),
             comparative_snapshot=tb_snapshots.comparative,
         )
-    st.warning("Client workbook uploads and mapping review are processed in the active Streamlit session. Mapping data is held in a temporary session folder, not a permanent application database. Use Reset and delete session mapping data before ending a shared session.")
+    st.warning("Uploaded workbook data and extracted schedules are session-scoped. Reporting profiles, mapping decisions and audit history persist in the local Git-ignored data/ SQLite database; switching profiles does not delete them. Restrict access to that folder and use only synthetic data on public/shared hosting. Do not upload confidential client information to an unauthenticated deployment.")
 
 st.divider()
 st.header("Trial Balance — standalone MVP")
