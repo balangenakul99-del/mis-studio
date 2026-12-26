@@ -19,7 +19,7 @@ st.set_page_config(page_title="MIS Studio", page_icon="📊", layout="wide")
 
 st.title("MIS Studio")
 st.caption("Professional management reporting · Client workbook validation and Trial Balance integrity review")
-st.info("Phase 3.3 · Schedule III draft layouts, comparative statements, financial ratios, analytical observations and Excel/PDF report exports are integrated. Suggestions are never auto-approved; statutory conclusions and sign-off are not generated.")
+st.info("Phase 3.4 · Source-linked financial statements, comparative analysis, evidence and reviewer schedules, with draft Excel/PDF exports. Suggestions are never auto-approved; statutory conclusions and sign-off are not generated.")
 
 st.header("Client Data Collection Workbook")
 st.caption("Validation and preview of MIS_CLIENT_INPUT_V1 workbooks. The uploaded workbook is not modified. If you opt into mapping review, ledger identifiers and mapping decisions are held in a temporary session database; they are not written to a permanent application database.")
