@@ -182,12 +182,27 @@ def build_report_frames(
             "Reviewer Comments": "",
         })
     evidence_review = pd.DataFrame(evidence_rows)
+    report_scope = pd.DataFrame([
+        {"Report Area": "Executive dashboard", "Status": "Available", "Basis / Limitation": "Control totals and draft readiness from the approved-mapping financial statement model."},
+        {"Report Area": "Financial performance", "Status": "Available", "Basis / Limitation": "Mapped Trial Balance income and expense classifications; no unsupported operational detail."},
+        {"Report Area": "Balance Sheet", "Status": "Available", "Basis / Limitation": "Draft statement from explicitly approved account mappings."},
+        {"Report Area": "Comparative analysis", "Status": "Available" if comparative is not None else "Unavailable", "Basis / Limitation": "Immediately preceding period only; no comparison is inferred when a Ready comparative snapshot is absent."},
+        {"Report Area": "Working capital and liquidity", "Status": "Partial", "Basis / Limitation": "Only supported balance-sheet lines and ratios are included; no separate cash conversion cycle model."},
+        {"Report Area": "Debt analysis", "Status": "Partial", "Basis / Limitation": "Mapped borrowing balances and supported ratios only; no debt maturity or covenant schedule."},
+        {"Report Area": "Ratios and KPIs", "Status": "Available", "Basis / Limitation": "Only formula-labelled metrics with sufficient source data; unavailable inputs remain unavailable."},
+        {"Report Area": "Cash flow", "Status": "Not included", "Basis / Limitation": "No validated cash-flow statement model is available in this reporting flow."},
+        {"Report Area": "Segment reporting", "Status": "Not included", "Basis / Limitation": "No approved segment-level source data has been supplied to this model."},
+        {"Report Area": "Budgets and forecasts", "Status": "Not included", "Basis / Limitation": "No approved budget or forecast assumptions are available; actuals are not projected."},
+        {"Report Area": "Statutory and tax exposure", "Status": "Not included", "Basis / Limitation": "Phase 2 statutory analysis and rule acceptance are not evidenced in this reporting flow; no compliance conclusion is made."},
+        {"Report Area": "Red flags and investigation", "Status": "Investigation prompts only", "Basis / Limitation": "Exceptions and rule-based commentary are prompts for review, not fraud, materiality or assurance conclusions."},
+        {"Report Area": "Recommendations and outlook", "Status": "Not generated", "Basis / Limitation": "Requires management-approved context, actions and forward-looking assumptions."},
+    ])
     return {
         "Summary": summary, "Balance Sheet": balance_sheet,
         "Profit and Loss": profit_loss, "Comparatives": comparative_frame,
         "Ratios": ratios_frame, "Commentary": commentary_frame,
         "Evidence & Review": evidence_review,
-        "Exceptions": exceptions,
+        "Exceptions": exceptions, "Report Scope & Availability": report_scope,
     }
 
 
