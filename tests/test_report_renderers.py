@@ -63,5 +63,19 @@ class ReportRendererTests(unittest.TestCase):
             self.assertIn(self.package.context.report_run_id, slide_text)
 
 
+    def test_formats_share_run_identity_and_key_value(self):
+        excel = load_workbook(BytesIO(render_excel(self.package)), read_only=True, data_only=True)
+        self.assertEqual(excel["Summary"]["B6"].value, 1000)
+        word = render_word(self.package)
+        with ZipFile(BytesIO(word)) as archive:
+            doc = ElementTree.fromstring(archive.read("word/document.xml"))
+            word_text = " ".join(node.text or "" for node in doc.iter() if node.tag.endswith("}t"))
+        self.assertIn("1000", word_text)
+        powerpoint = render_powerpoint(self.package)
+        with ZipFile(BytesIO(powerpoint)) as archive:
+            slide_text = " ".join(archive.read(name).decode("utf-8") for name in archive.namelist() if name.startswith("ppt/slides/slide") and name.endswith(".xml"))
+        self.assertIn("1000", slide_text)
+        self.assertIn(self.package.context.report_run_id, slide_text)
+
 if __name__ == "__main__":
     unittest.main()
