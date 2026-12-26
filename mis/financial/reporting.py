@@ -253,6 +253,14 @@ def export_excel(frames: dict[str, pd.DataFrame], *, entity: str, period: str, p
     return output.getvalue()
 
 
+def _pdf_column_widths(column_count: int) -> list[float]:
+    """Fit every PDF table column within the landscape A4 content width."""
+    if column_count <= 0:
+        return []
+    available_width = landscape(A4)[0] - 24 * mm
+    return [available_width / column_count] * column_count
+
+
 def export_pdf(
     frames: dict[str, pd.DataFrame],
     *,
@@ -289,7 +297,7 @@ def export_pdf(
                 Paragraph(escape(str(value if value is not None else "")), body)
                 for value in row
             ])
-        widths = [max(24*mm, (landscape(A4)[0] - 30*mm) / max(len(frame.columns), 1))] * len(frame.columns)
+        widths = _pdf_column_widths(len(frame.columns))
         table = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
         table.setStyle(TableStyle([
             ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#1F4E78")),
