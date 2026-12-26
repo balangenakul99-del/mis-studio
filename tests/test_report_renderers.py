@@ -38,6 +38,15 @@ class ReportRendererTests(unittest.TestCase):
         self.assertIn(("Report Run ID", self.package.context.report_run_id), metadata)
         self.assertIn("Summary", workbook.sheetnames)
 
+    def test_excel_treats_untrusted_formula_like_text_as_literal(self):
+        package = build_report_package(self.package.context, {
+            "Summary": pd.DataFrame([{"Metric": "=HYPERLINK(\"https://example.invalid\",\"open\")", "Amount": 1}]),
+        })
+        workbook = load_workbook(BytesIO(render_excel(package)), read_only=False, data_only=False)
+        cell = workbook["Summary"]["A6"]
+        self.assertNotEqual(cell.data_type, "f")
+        self.assertEqual(cell.value, "'=HYPERLINK(\"https://example.invalid\",\"open\")")
+
     def test_pdf_is_generated_from_package(self):
         payload = render_pdf(self.package)
         self.assertTrue(payload.startswith(b"%PDF"))
