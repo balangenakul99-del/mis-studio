@@ -96,6 +96,21 @@ def render_docx(package: ReportPackage) -> bytes:
         '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/>'
         '<w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style></w:styles>'
     )
+    comparative_frame = package.to_frames().get("Comparatives")
+    if comparative_frame is not None and {"Presentation Line", "Current Period", "Previous Period"}.issubset(comparative_frame.columns):
+        chart_rows = []
+        for row in comparative_frame.itertuples(index=False):
+            record = dict(zip(comparative_frame.columns, row))
+            label = _text(record.get("Presentation Line")).replace("\\t", " ")
+            current, previous = record.get("Current Period"), record.get("Previous Period")
+            try:
+                float(current)
+                float(previous)
+            except (TypeError, ValueError):
+                continue
+            chart_rows.append(f"{label}\\t{current}\\t{previous}")
+        if chart_rows:
+            slides.append(("Comparative movements", chart_rows[:6]))
     out = BytesIO()
     with ZipFile(out, "w", ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", (
@@ -149,6 +164,87 @@ def _ppt_columns(name: str, columns) -> list[str]:
     }
     selected = preferred.get(name, list(columns)[:8])
     return [column for column in selected if column in columns]
+
+
+def _ppt_grid_cell(
+    shape_id: int, text: str, x: int, y: int, width: int, height: int, *,
+    header: bool = False, fill: str | None = None, line: str = "D9E2F3",
+    font_size: int = 900, color: str = "17365D", align: str = "l",
+) -> str:
+    """Create one editable, bordered PowerPoint table cell."""
+    fill = fill or ("1F4E78" if header else "FFFFFF")
+    color = "FFFFFF" if header else color
+    bold = ' b="1"' if header else ""
+    return (
+        f'<p:sp><p:nvSpPr><p:cNvPr id="{shape_id}" name="Cell {shape_id}"/>'
+        '<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>'
+        f'<p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{width}" cy="{height}"/></a:xfrm>'
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+        f'<a:solidFill><a:srgbClr val="{fill}"/></a:solidFill>'
+        f'<a:ln w="6350"><a:solidFill><a:srgbClr val="{line}"/></a:solidFill></a:ln></p:spPr>'
+        '<p:txBody><a:bodyPr wrap="square" lIns="35000" rIns="35000" tIns="15000" bIns="15000" anchor="ctr"><a:normAutofit/></a:bodyPr>'
+        f'<a:lstStyle/><a:p><a:pPr algn="{align}"/><a:r><a:rPr lang="en-US" sz="{font_size}"{bold}>'
+        f'<a:solidFill><a:srgbClr val="{color}"/></a:solidFill></a:rPr><a:t>{escape(text)}</a:t></a:r>'
+        '<a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp>'
+    )
+
+
+def _ppt_bar_shape(shape_id: int, x: int, y: int, width: int, height: int, fill: str) -> str:
+    """Create an editable filled rectangle used by the comparative bar chart."""
+    if width <= 0:
+        return ""
+    return (
+        f'<p:sp><p:nvSpPr><p:cNvPr id="{shape_id}" name="Bar {shape_id}"/>'
+        '<p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
+        f'<p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{width}" cy="{height}"/></a:xfrm>'
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+        f'<a:solidFill><a:srgbClr val="{fill}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>'
+    )
+
+
+def _ppt_comparison_chart_shapes(shape_id: int, rows: list[str]) -> list[str]:
+    """Build an editable paired horizontal bar chart from comparative report rows."""
+    parsed = []
+    for row in rows[:6]:
+        parts = row.split("\\t", 2)
+        if len(parts) != 3:
+            continue
+        try:
+            current, previous = float(parts[1]), float(parts[2])
+        except (TypeError, ValueError):
+            continue
+        if not (current == current and previous == previous):
+            continue
+        parsed.append((parts[0], current, previous))
+    if not parsed:
+        return []
+    maximum = max(max(abs(current), abs(previous)) for _, current, previous in parsed) or 1.0
+    baseline = 6_100_000
+    max_bar_width = 2_450_000
+    scale = max_bar_width / maximum
+    shapes = [
+        _ppt_grid_cell(shape_id, "Current period", 500_000, 850_000, 1_600_000, 300_000, fill="FFFFFF", line="FFFFFF", font_size=950),
+        _ppt_grid_cell(shape_id + 1, "Previous period", 2_200_000, 850_000, 1_700_000, 300_000, fill="FFFFFF", line="FFFFFF", font_size=950),
+        _ppt_bar_shape(shape_id + 2, 1_950_000, 935_000, 140_000, 110_000, "1F4E78"),
+        _ppt_bar_shape(shape_id + 3, 3_900_000, 935_000, 140_000, 110_000, "A5A5A5"),
+    ]
+    next_id = shape_id + 4
+    for index, (label, current, previous) in enumerate(parsed):
+        y = 1_350_000 + index * 820_000
+        shapes.append(_ppt_grid_cell(next_id, label, 500_000, y, 2_500_000, 600_000, fill="F2F5F9", line="FFFFFF", font_size=950))
+        next_id += 1
+        for value, bar_y, fill in ((current, y + 70_000, "1F4E78"), (previous, y + 310_000, "A5A5A5")):
+            bar_width = max(1, int(abs(value) * scale))
+            bar_x = baseline if value >= 0 else baseline - bar_width
+            shapes.append(_ppt_bar_shape(next_id, bar_x, bar_y, bar_width, 130_000, fill))
+            next_id += 1
+        shapes.append(_ppt_grid_cell(
+            next_id, f"Current: {current:,.2f} | Previous: {previous:,.2f}",
+            8_750_000, y, 2_950_000, 600_000, fill="FFFFFF", line="FFFFFF", font_size=850,
+        ))
+        next_id += 1
+    return shapes
+
 
 def render_pptx(package: ReportPackage) -> bytes:
     """Create an editable PowerPoint deck with one slide per report section."""
@@ -245,8 +341,27 @@ def render_pptx(package: ReportPackage) -> bytes:
         ))
         for index, (title, lines) in enumerate(slides, start=1):
             shapes = [_ppt_text_shape(2, title, 350000, title=True)]
-            for line_index, line in enumerate(lines[:11], start=1):
-                shapes.append(_ppt_text_shape(line_index + 2, line, 1100000 + line_index * 450000))
+            if title == "Comparative movements":
+                shapes.extend(_ppt_comparison_chart_shapes(10, lines))
+            elif len(lines) > 1 and " | " in lines[0]:
+                table_rows = [lines[0].split(" | ")]
+                table_rows.extend(line.split(" | ", len(table_rows[0]) - 1) for line in lines[1:])
+                column_count = len(table_rows[0])
+                cell_width = 11200000 // max(column_count, 1)
+                for row_index, row in enumerate(table_rows):
+                    for column_index in range(column_count):
+                        value = row[column_index] if column_index < len(row) else ""
+                        shapes.append(_ppt_grid_cell(
+                            10 + row_index * column_count + column_index,
+                            value, 500000 + column_index * cell_width,
+                            1050000 + row_index * 450000, cell_width, 450000,
+                            header=row_index == 0,
+                            fill="1F4E78" if row_index == 0 else ("F2F5F9" if row_index % 2 else "FFFFFF"),
+                            font_size=850,
+                        ))
+            else:
+                for line_index, line in enumerate(lines[:11], start=1):
+                    shapes.append(_ppt_text_shape(line_index + 2, line, 1100000 + line_index * 450000))
             slide_xml = (
                 '<?xml version="1.0" encoding="UTF-8"?>'
                 '<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">'
