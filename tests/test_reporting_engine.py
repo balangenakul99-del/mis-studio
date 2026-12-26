@@ -168,6 +168,13 @@ class ReportingEngineTests(unittest.TestCase):
         self.assertIn("Comparatives", frames)
         self.assertIn("Ratios", frames)
         self.assertIn("Commentary", frames)
+        self.assertIn("Evidence & Review", frames)
+        evidence = frames["Evidence & Review"]
+        self.assertIn("Formula / Rule", evidence.columns)
+        self.assertIn("Source References", evidence.columns)
+        self.assertIn("Reviewer Status", evidence.columns)
+        self.assertTrue(evidence["Reviewer Status"].eq("Pending").all())
+        self.assertTrue(evidence["Source References"].astype(str).str.contains("TB_Current:").any())
 
 
     def test_division_i_and_ii_face_order_is_distinct(self):
