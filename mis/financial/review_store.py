@@ -44,7 +44,7 @@ def _connect(path: str | Path) -> sqlite3.Connection:
 
 def make_review_key(entity: str, period: str, row: dict) -> str:
     """Stable key for the same observation in the same entity/reporting period."""
-    identity = "\\x1f".join((
+    identity = chr(31).join((
         entity.strip(), period.strip(), str(row.get("Type", "")),
         str(row.get("Observation / Metric", "")), str(row.get("Period", "")),
         str(row.get("Source References", "")),
