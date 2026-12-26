@@ -30,6 +30,7 @@ def _line_rows(lines):
             "Current / Non-current": line.current_noncurrent or "",
             "Amount": _money(line.amount),
             "Ledger Count": line.account_count,
+            "Source References": ", ".join(line.source_refs),
         }
         for line in lines
     ]
@@ -65,6 +66,8 @@ def build_report_frames(
             "Previous Period": _money(line.comparative_amount),
             "Variance": _money(line.variance),
             "Variance %": _money(line.variance_percent * Decimal("1")) if line.variance_percent is not None else None,
+            "Current Source References": ", ".join(line.current_source_refs),
+            "Comparative Source References": ", ".join(line.comparative_source_refs),
         }
         for line in (comparative.lines if comparative else ())
     ])
@@ -89,10 +92,94 @@ def build_report_frames(
         )
     exceptions = pd.DataFrame(exception_rows)
     commentary_frame = pd.DataFrame({"Observation": list(commentary)})
+
+    evidence_rows = []
+    statement_lines = (*statements.balance_sheet, *statements.profit_and_loss)
+    for line in statement_lines:
+        evidence_rows.append({
+            "Type": "Calculated fact",
+            "Observation / Metric": line.presentation_line,
+            "Value": _money(line.amount),
+            "Formula / Rule": "Sum of closing balances from accounts with explicitly Approved mappings; presentation sign convention applied.",
+            "Period": "Current",
+            "Source References": ", ".join(line.source_refs),
+            "Management Explanation": "",
+            "Reviewer Status": "Pending",
+            "Reviewer Comments": "",
+        })
+    if comparative is not None:
+        for line in comparative.lines:
+            evidence_rows.append({
+                "Type": "Calculated fact",
+                "Observation / Metric": f"{line.presentation_line} — movement",
+                "Value": _money(line.variance),
+                "Formula / Rule": "Current-period mapped balance minus comparative-period mapped balance; percentage uses absolute comparative balance as denominator.",
+                "Period": "Current vs comparative",
+                "Source References": "Current: " + ", ".join(line.current_source_refs) + " | Comparative: " + ", ".join(line.comparative_source_refs),
+                "Management Explanation": "",
+                "Reviewer Status": "Pending",
+                "Reviewer Comments": "",
+            })
+    ratio_source_codes = {
+        "net_profit_margin": {"revenue_from_operations", "sales_returns", "cost_of_materials", "employee_benefits", "finance_costs", "other_expenses", "income_tax_expense"},
+        "debt_equity": {"borrowings", "share_capital", "reserves_surplus"},
+        "return_on_assets": {"cash_and_bank", "inventory", "trade_receivables", "property_plant_equipment", "borrowings", "share_capital", "reserves_surplus"},
+        "asset_turnover": {"revenue_from_operations", "sales_returns", "cash_and_bank", "inventory", "trade_receivables", "property_plant_equipment"},
+        "interest_coverage": {"finance_costs", "income_tax_expense"},
+        "current_ratio": {line.classification_code for line in statements.balance_sheet},
+        "working_capital": {line.classification_code for line in statements.balance_sheet},
+        "expense_to_revenue": {"revenue_from_operations", "sales_returns", "cost_of_materials", "employee_benefits", "finance_costs", "other_expenses", "income_tax_expense"},
+    }
+    for ratio in ratios:
+        refs = sorted({
+            ref for line in statement_lines
+            if line.classification_code in ratio_source_codes.get(ratio.code, set())
+            for ref in line.source_refs
+        })
+        evidence_rows.append({
+            "Type": "Calculated fact",
+            "Observation / Metric": ratio.label,
+            "Value": _money(ratio.current_value),
+            "Formula / Rule": ratio.formula,
+            "Period": "Current",
+            "Source References": ", ".join(refs) if refs else "Unavailable — required source rows not present",
+            "Management Explanation": "",
+            "Reviewer Status": "Pending",
+            "Reviewer Comments": "",
+        })
+    for observation in commentary:
+        refs = []
+        rule = "Rule-based observation; see comparative movement and ratio schedules for calculation detail."
+        for line in comparative.lines if comparative else ():
+            if line.presentation_line in observation:
+                refs.extend("Current " + ref for ref in line.current_source_refs)
+                refs.extend("Comparative " + ref for ref in line.comparative_source_refs)
+                rule = "Comparative movement rule: new balance when prior is nil, otherwise absolute variance of at least 10%."
+        for ratio in ratios:
+            if ratio.label in observation:
+                refs.extend(
+                    ref for line in statement_lines
+                    if line.classification_code in ratio_source_codes.get(ratio.code, set())
+                    for ref in line.source_refs
+                )
+                rule = ratio.formula + " | Commentary threshold: change greater than 5% (or 1 currency unit minimum for currency KPIs)."
+        evidence_rows.append({
+            "Type": "Rule-based observation",
+            "Observation / Metric": str(observation),
+            "Value": "",
+            "Formula / Rule": rule,
+            "Period": "Current / comparative as available",
+            "Source References": ", ".join(sorted(set(refs))) or "No specific source rows available",
+            "Management Explanation": "",
+            "Reviewer Status": "Pending",
+            "Reviewer Comments": "",
+        })
+    evidence_review = pd.DataFrame(evidence_rows)
     return {
         "Summary": summary, "Balance Sheet": balance_sheet,
         "Profit and Loss": profit_loss, "Comparatives": comparative_frame,
         "Ratios": ratios_frame, "Commentary": commentary_frame,
+        "Evidence & Review": evidence_review,
         "Exceptions": exceptions,
     }
 
