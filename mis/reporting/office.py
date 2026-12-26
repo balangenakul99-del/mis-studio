@@ -144,6 +144,7 @@ def render_pptx(package: ReportPackage) -> bytes:
         "DRAFT — NOT FOR FILING OR SIGN-OFF",
         "Report Run ID: " + package.context.report_run_id,
     ])]
+    slides.append(("Report provenance", [f"{key}: {value}" for key, value in _metadata(package)]))
     for name, frame in _sections(package):
         lines = []
         if frame.empty:
@@ -151,8 +152,11 @@ def render_pptx(package: ReportPackage) -> bytes:
         else:
             headers = [_text(column) for column in frame.columns]
             lines.append(" | ".join(headers[:6]))
-            for row in frame.itertuples(index=False, name=None):
+            rows = list(frame.itertuples(index=False, name=None))
+            for row in rows[:10]:
                 lines.append(" | ".join(_text(value) for value in row[:6]))
+            if len(rows) > 10:
+                lines.append(f"{len(rows) - 10} additional row(s) are included in the Excel and Word reports.")
         slides.append((name, lines))
     out = BytesIO()
     with ZipFile(out, "w", ZIP_DEFLATED) as archive:
