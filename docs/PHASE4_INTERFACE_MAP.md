@@ -25,11 +25,11 @@ Inspection updated: 2026-12-26
 | Financial statements | Draft BS/P&L from approved mappings | Existing output must be reused; do not introduce a second calculation engine |
 | Comparatives | Current vs immediately preceding supplied TB | No inferred missing periods; report must label absent comparisons |
 | Ratios/commentary | Formula-labelled ratios and investigation prompts | Not a complete operational/sector KPI analysis layer |
-| Evidence/review | Local SQLite reviewer decisions; source refs and review status | Export needs a consistent frozen review snapshot |
+| Evidence/review | Local SQLite reviewer decisions; source refs and review status | Export captures the current review snapshot in the shared report package |
 | Excel | Existing multi-sheet Excel export | Enhance from shared report model; preserve current fields |
 | PDF | Existing ReportLab PDF export | Enhance from shared report model; layout/long-table QA needed |
 | Word | Dependency-free editable DOCX renderer in `mis/reporting/office.py`; exposed by `render_word()` | OOXML compatibility and content-consistency QA pending |
-| PowerPoint | Dependency-free editable PPTX renderer in `mis/reporting/office.py`; provenance slide plus section slides | OOXML compatibility and content-consistency QA pending; dense tables are condensed with Excel/Word appendix reference |
+| PowerPoint | Dependency-free editable PPTX renderer in `mis/reporting/office.py`; provenance slides plus section slides, prioritised metric/evidence columns, dense tables split across slides | OOXML compatibility and content-consistency QA pending |
 | Statutory analysis | Importer extracts schedules and recomputes supported arithmetic checks | Phase 2 analysis acceptance not evidenced; do not invent conclusions in reports |
 | Streamlit integration | Financial reporting UI is inside `render_mapping_review()` | Add report generation from a single captured context/snapshot, not separate recalculations |
 
@@ -42,7 +42,7 @@ P4.0 adds `mis.reporting.context.ReportRunContext`, a frozen standard-library da
 - mapping profile/version and calculation version;
 - included schedules, report view and timezone-aware generation timestamp.
 
-The context is metadata only; it does not duplicate or mutate the validated source snapshot. Its stable SHA-256 run ID identifies the exact context and is not a security signature. `ReportPackage` binds the context to copied pandas section frames; renderers receive fresh copies so one renderer cannot mutate another renderer's data. Excel, PDF, Word and PowerPoint adapters now render from that same package.
+The context is metadata only; it does not duplicate or mutate the validated source snapshot. Its stable SHA-256 run ID identifies the exact context and is not a security signature. `ReportPackage` binds the context to copied pandas section frames; renderers receive fresh copies so one renderer cannot mutate another renderer's data. Excel, PDF, Word and PowerPoint adapters now render from that same package. `build_report_frames()` also adds `Report Scope & Availability`, explicitly distinguishing included, partial, unavailable and not-generated areas (including statutory/tax, cash flow, segments, budgets and outlook).
 
 ## Gaps and guardrails
 
