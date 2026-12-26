@@ -90,10 +90,10 @@ Phase 3's draft financial MIS engine is implemented. Repository evidence does no
 ## Current implementation status
 
 - P4.0 inspection and interface mapping: completed; see `docs/PHASE4_INTERFACE_MAP.md`.
-- P4.1 shared report model: immutable `ReportRunContext` and isolated `ReportPackage` implemented with unit tests; report frames now include an explicit `Report Scope & Availability` section for partial and unsupported areas.
+- P4.1 shared report model: immutable `ReportRunContext` and isolated `ReportPackage` implemented with unit tests; report frames include `Report Scope & Availability`; executive, detailed and combined audience views are supported by the shared package and Streamlit selector.
 - P4.2 Excel: adapter now renders the shared package and embeds report-run metadata; wired into the Streamlit download flow.
 - P4.3 PDF/Word: PDF and editable DOCX renderers now render the same package and run ID; DOCX uses standard-library OOXML generation with no new dependency.
 - P4.4 PowerPoint: editable PPTX renderer now renders the same package, includes provenance slides and section slides, prioritises key metrics/source evidence, splits dense tables across slides, and is wired to Streamlit.
-- P4.5 consistency QA: Excel/PDF smoke tests, DOCX/PPTX package/XML/relationship tests, shared run-ID/value checks and report-scope tests are added; full period/source/review consistency and opening in desktop Office applications remain pending.
+- P4.5 consistency QA: Excel/PDF smoke tests, DOCX/PPTX package/XML/relationship tests, shared run-ID/value checks, report-scope tests and audience-view selection tests are added; full period/source/review consistency and opening in desktop Office applications remain pending.
 
 This plan records the original agreed Phase 4 scope. The broader cash-flow, equity-statement and statutory-disclosure expansion from the earlier provisional draft is not part of Phase 4 unless separately approved.
