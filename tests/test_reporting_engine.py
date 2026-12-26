@@ -169,6 +169,11 @@ class ReportingEngineTests(unittest.TestCase):
         self.assertIn("Ratios", frames)
         self.assertIn("Commentary", frames)
         self.assertIn("Evidence & Review", frames)
+        self.assertIn("Report Scope & Availability", frames)
+        scope = frames["Report Scope & Availability"].set_index("Report Area")
+        self.assertEqual(scope.loc["Comparative analysis", "Status"], "Available")
+        self.assertEqual(scope.loc["Statutory and tax exposure", "Status"], "Not included")
+        self.assertEqual(scope.loc["Cash flow", "Status"], "Not included")
         evidence = frames["Evidence & Review"]
         self.assertIn("Formula / Rule", evidence.columns)
         self.assertIn("Source References", evidence.columns)
