@@ -1,82 +1,99 @@
-# MIS Studio — Phase 4 Complete MIS Reporting Package
+# MIS Studio — Phase 4 MIS Reporting Engine
 
-Status: **Planning baseline — implementation not yet verified**
+Status: **Approved scope — implementation starting**
 Branch: `feature/phase4-complete-mis-reporting`
 Base: Phase 3 verified draft financial MIS engine (`4c18dfa82b7be5b93d9197126493183cd9f4f161`)
 
 ## Objective
 
-Extend the Phase 3 governed financial statement engine into a broader, evidence-linked management reporting package. Reuse the Phase 3 approved data snapshot, mapping controls, Decimal calculations, source provenance and reviewer workflow. Do not create parallel accounting logic or weaken existing controls.
+Build the downloadable professional MIS reporting engine on top of the existing workbook/import, statutory-analysis and financial-MIS foundations. Phase 4's agreed deliverables are four consistent report formats:
 
-Phase 4 outputs remain draft management / financial reporting tools. They are not statutory filing automation, audit opinions, assurance conclusions, legal opinions or credit ratings.
+1. Professional MIS PowerPoint report.
+2. Detailed analytical Excel MIS report.
+3. Management report in editable Word format.
+4. PDF MIS report.
+
+The engine must reuse existing validated data, calculations, approved mappings, source provenance and reviewer decisions. It must not create parallel accounting logic or weaken controls.
+
+## Roadmap context and dependencies
+
+The agreed project sequence is:
+- Phase 1 — end-to-end client workbook integration testing.
+- Phase 2 — statutory analysis (GST/GSTIN, PF, ESIC, PT and related observations).
+- Phase 3 — financial MIS analysis (Trial Balance, statements, expenses/revenue, ageing, ratios and comparisons).
+- Phase 4 — MIS reporting engine (the four outputs above).
+- Phase 5 — finalisation, including integration, quality, review/audit trail, validation, report customisation and client-wise data management.
+
+Phase 3's draft financial MIS engine is implemented. Repository evidence does not yet establish that Phase 1 integration acceptance and Phase 2 statutory analysis are fully complete. Phase 4 may proceed against verified Phase 3 outputs and synthetic fixtures, but must not represent missing Phase 1/2 outputs as complete. Statutory sections must remain explicitly unavailable until their analysis inputs and rules are verified.
 
 ## Workstreams and delivery order
 
-### P4.0 — Baseline and common reporting snapshot
-- Inspect and document the existing import, normalisation, mapping, statement and export interfaces before changes.
-- Define one immutable report-run context: entity/profile, reporting period, currency, source workbook/TB identifiers, approved mapping version, included schedules, calculation version and generation timestamp.
-- Ensure every new report module consumes the same validated snapshot and carries source references.
-- Keep client data, generated reports and local databases out of GitHub.
+### P4.0 — Inspect existing interfaces and establish report contract
+- Inspect the current Streamlit flow, normalised/imported data structures, financial statement outputs, statutory schedule outputs, exports and dependency versions.
+- Document stable interfaces and gaps before implementation.
+- Define a report-run context identifying entity, period, currency, source workbook/TB identifiers, approved mapping/profile version, included schedules, calculation version and generation timestamp.
+- Ensure one report run supplies all four formats from the same data snapshot.
+- Use synthetic fixtures only in repository tests.
 
-### P4.1 — Cash flow and equity movement
-- Design an indirect-method cash flow statement using supplied comparative Balance Sheets and supporting schedules.
-- Separate operating, investing and financing movements; identify non-cash items and reclassifications explicitly.
-- Do not infer cash movements from incomplete TB data. Suppress or mark unavailable any line without required support.
-- Add statement of changes in equity from explicit opening/closing equity movements and supplied movement schedules.
-- Add OCI only where the applicable framework and source schedules support it; otherwise show unavailable/not applicable, never zero by assumption.
-- Add reconciliation checks and source-to-line evidence.
+### P4.1 — Report content model and composition
+- Define a shared, format-neutral report model with executive summary, financial performance, comparisons, expenses, balance sheet, working capital, cash/liquidity, debt, ratios, segments, budgets/forecasts, statutory/tax status, exceptions, recommendations and outlook.
+- Include only sections supported by validated source data; otherwise disclose Not Available / Not Applicable and the reason.
+- Support monthly, quarterly, half-yearly and annual reporting where comparable data exists.
+- Support executive/board-level and detailed finance-team views.
+- Support multi-industry reporting through configurable sections; do not infer sector-specific applicability.
+- Preserve calculation formulas, source references, assumptions, reviewer status and report version.
 
-### P4.2 — Notes and Schedule III disclosure framework
-- Build a versioned disclosure register with applicability, required source fields, calculation rule, evidence references, review status and reason for Not Applicable / Not Available.
-- Prioritise disclosures supported by existing workbook schedules: trade receivables/payables ageing, inventory, borrowings, fixed assets/CWIP, related parties, ratios and statutory dues/reconciliation flags.
-- Add promoter shareholding and other disclosures only after required source data and entity applicability are explicitly supplied.
-- Keep Divisions I, II and III distinct; do not assume disclosure applicability from a company name or legal form.
-- Verify current legal requirements against official MCA notifications and applicable Accounting Standards before enabling any statutory-facing rule. All legal rule packs require professional review and effective dates.
+### P4.2 — Excel analytical report
+- Produce a structured, downloadable workbook with executive summary, financial statements, comparative analysis, ratios, schedules, exceptions and evidence/review.
+- Preserve source traceability and explicit formulas/definitions.
+- Reuse existing Excel export functionality where possible.
 
-### P4.3 — Management analysis modules
-- Budget vs actual and variance analysis.
-- Cash, liquidity and cash forecasting using explicit assumptions and time buckets.
-- Debt, repayment and covenant tracking from supplied facilities / repayment schedules.
-- Inventory movement, ageing and efficiency using supplied inventory schedules.
-- Segment / branch / product / customer profitability only where dimensions reconcile to the financial control totals.
-- Operational and non-financial KPIs with unit, owner, period, source and definition.
-- Tax/statutory balance and reconciliation dashboards using the existing GST/PF/ESIC/PT schedules.
-- Management action tracker linked to evidence and reviewer decisions.
-- Forecasts and scenarios must be labelled as estimates, expose assumptions and never be mixed with actuals.
+### P4.3 — PDF and Word management reports
+- Produce a polished PDF report and an editable DOCX report from the shared report model.
+- Keep headings, tables, periods, values, caveats and review labels consistent with the Excel report.
 
-### P4.4 — Unified report composition and exports
-- Compose an executive/board summary and a detailed finance-team report from the same approved report-run context.
-- Add editable Word and PowerPoint exports using existing or already-approved dependencies; preserve Excel/PDF outputs.
-- Keep all outputs consistent in period, entity, currency, mapping version and calculation version.
-- Mark drafts clearly and include assumptions, exceptions, missing schedules and review status.
-- Do not add paid services, hosted dependencies or new packages without approval.
+### P4.4 — Professional MIS PowerPoint
+- Produce a concise board/executive presentation with key movements, charts/tables, risks requiring review, management actions and outlook.
+- Every headline metric must trace to the shared report model and source evidence.
+- Do not infer causation, materiality, fraud, favourable/adverse conclusions or assurance opinions.
+
+### P4.5 — Cross-format consistency and acceptance
+- Generate all four formats from one report-run context and snapshot.
+- Verify entity, period, currency, values, formulas, rounding, assumptions, missing-data labels and review state across outputs.
+- Add automated tests for blank versus zero, unavailable/not applicable, negative values, missing schedules, period alignment, reconciliation differences, source provenance and output consistency.
+- Existing Phase 3 tests and workbook QA must continue to pass.
 
 ## Non-negotiable controls
 
-- Preserve all Phase 3 mapping approval, source provenance and reviewer workflow safeguards.
+- Local-first and free-first; use existing dependencies and standard library where practical. No paid API, cloud service, hosted database or new dependency without approval.
+- Preserve Phase 3 mapping approval, source provenance and reviewer workflow safeguards.
 - No silent balancing, journal creation, classification, legal applicability determination or data imputation.
-- Missing, blank, zero, unavailable and not applicable remain distinct.
-- Use Decimal for monetary arithmetic and explicit rounding.
+- Blank, zero, unavailable and not applicable remain distinct.
+- Use Decimal for monetary calculations and explicit rounding.
+- Forecasts/scenarios are estimates, expose assumptions and never mix with actuals.
 - No automatic favourable/adverse, fraud, materiality or assurance conclusions.
-- No client data, credentials, payroll identifiers or generated client reports in the public repository.
+- No client data, credentials, payroll identifiers, generated client reports or local databases in public GitHub.
 - No changes to `main`, merge, PR or deployment without explicit user approval.
+- The seven-column party-wise Debtor_Ageing and Creditor_Ageing contract remains locked.
 
 ## Acceptance criteria
 
-1. A single report-run context identifies all source snapshots, period, profile, mapping/calculation versions and included schedules.
-2. Cash flow, equity and OCI lines are calculated only when required source data exists; unsupported lines remain visibly unavailable.
-3. Disclosure register records applicability, data requirements, source evidence, calculation and reviewer state.
-4. Management modules reconcile to financial control totals where relevant and disclose non-reconciling dimensions.
-5. Forecasts and scenarios are separated from historical actuals and retain their assumptions.
-6. Word, PowerPoint, Excel and PDF outputs use the same report-run context and carry draft/review labels.
-7. Automated tests cover missing schedules, blank-vs-zero, negative values, non-cash movements, period alignment, reconciliation differences, and source provenance.
-8. Existing Phase 3 tests and workbook QA continue to pass.
+1. One immutable report-run context identifies the source snapshot, entity, period, currency, profile/mapping and calculation versions.
+2. All four deliverables are generated from that same report model and snapshot.
+3. Executive and detailed views are supported without duplicating calculations.
+4. Period comparisons appear only when comparable source periods exist.
+5. Unsupported statutory, cash flow, forecast or sector-specific sections are clearly identified as unavailable/not applicable, never fabricated.
+6. All material metrics retain formulas/definitions and source references.
+7. Cross-format QA demonstrates consistent values, periods, labels and review status.
+8. Existing regression tests and workbook QA pass.
 
-## Scope boundaries
+## Current implementation status
 
-- Do not attempt every statutory disclosure in one unreviewed ruleset. Deliver disclosure coverage in documented, versioned increments.
-- Do not reconstruct journals or transaction ledgers from a Trial Balance.
-- Do not implement live accounting-system writeback or statutory filing.
-- Do not make a report appear complete when required schedules are absent.
-- The seven-column party-wise Debtor_Ageing and Creditor_Ageing contract remains locked and unchanged.
-- Phase 4 begins with architecture and source-contract inspection; implementation order may be refined only when repository evidence shows a dependency or blocker.
+- P4.0 inspection and interface mapping: starting.
+- P4.1 shared report model: not started.
+- P4.2 Excel: existing export to inspect/reuse.
+- P4.3 PDF/Word: PDF exists in Phase 3; Word not yet verified.
+- P4.4 PowerPoint: not yet verified.
+- P4.5 consistency QA: not started.
+
+This plan records the original agreed Phase 4 scope. The broader cash-flow, equity-statement and statutory-disclosure expansion from the earlier provisional draft is not part of Phase 4 unless separately approved.
