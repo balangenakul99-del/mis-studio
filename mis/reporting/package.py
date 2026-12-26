@@ -1,0 +1,57 @@
+"""Format-neutral report package shared by every output renderer."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Mapping
+
+import pandas as pd
+
+from .context import ReportRunContext
+
+
+@dataclass(frozen=True, slots=True)
+class ReportPackage:
+    """A report context and a frozen set of renderer-ready section frames.
+
+    DataFrames are copied on entry and copied again when exposed so that one
+    renderer cannot mutate the content seen by another renderer.
+    """
+
+    context: ReportRunContext
+    _sections: Mapping[str, pd.DataFrame]
+
+    def __post_init__(self) -> None:
+        copied: dict[str, pd.DataFrame] = {}
+        for name, frame in self._sections.items():
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("Report section names must be non-blank strings")
+            if not isinstance(frame, pd.DataFrame):
+                raise TypeError(f"Report section {name!r} must be a pandas DataFrame")
+            copied[name] = frame.copy(deep=True)
+        object.__setattr__(self, "_sections", MappingProxyType(copied))
+
+    @property
+    def section_names(self) -> tuple[str, ...]:
+        return tuple(self._sections)
+
+    def section(self, name: str) -> pd.DataFrame:
+        """Return an isolated copy of one named section."""
+        try:
+            return self._sections[name].copy(deep=True)
+        except KeyError as exc:
+            raise KeyError(f"Unknown report section: {name}") from exc
+
+    def to_frames(self) -> dict[str, pd.DataFrame]:
+        """Return isolated frames for a renderer."""
+        return {name: frame.copy(deep=True) for name, frame in self._sections.items()}
+
+
+def build_report_package(
+    context: ReportRunContext,
+    frames: Mapping[str, pd.DataFrame],
+) -> ReportPackage:
+    """Bind existing, already-calculated report frames to one run context."""
+    if not frames:
+        raise ValueError("At least one report section is required")
+    return ReportPackage(context=context, _sections=frames)
