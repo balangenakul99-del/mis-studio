@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime, timezone
+from dataclasses import replace
 from io import BytesIO
 import posixpath
 from zipfile import ZipFile
@@ -94,6 +95,47 @@ class ReportRendererTests(unittest.TestCase):
                                 continue
                             target = posixpath.normpath(posixpath.join(base, relationship.attrib["Target"]))
                             self.assertIn(target, names, f"{name} references missing {target}")
+
+    def test_executive_view_is_applied_consistently_to_office_outputs(self):
+        context = replace(self.package.context, report_view="executive")
+        package = build_report_package(context, {
+            "Summary": pd.DataFrame([{"Metric": "Revenue", "Amount": 1000}]),
+            "Balance Sheet": pd.DataFrame([{"Particulars": "Cash", "Amount": 700}]),
+            "Profit and Loss": pd.DataFrame([{"Particulars": "Sales", "Amount": 1000}]),
+            "Comparatives": pd.DataFrame([{"Presentation Line": "Revenue", "Current Period": 1000, "Previous Period": 900}]),
+            "Ratios": pd.DataFrame([{"Ratio / KPI": "Current ratio", "Current": 1.5}]),
+            "Commentary": pd.DataFrame([{"Observation": "Review revenue movement"}]),
+            "Evidence & Review": pd.DataFrame([{"Reviewer Status": "Pending"}]),
+            "Exceptions": pd.DataFrame([{"Reason": "Unmapped account"}]),
+            "Report Scope & Availability": pd.DataFrame([{"Report Area": "Cash flow", "Status": "Not included"}]),
+        })
+
+        workbook = load_workbook(BytesIO(render_excel(package)), read_only=True, data_only=True)
+        self.assertIn("Summary", workbook.sheetnames)
+        self.assertIn("Report Scope & Availability", workbook.sheetnames)
+        self.assertNotIn("Balance Sheet", workbook.sheetnames)
+        self.assertNotIn("Evidence & Review", workbook.sheetnames)
+
+        with ZipFile(BytesIO(render_word(package))) as archive:
+            document = ElementTree.fromstring(archive.read("word/document.xml"))
+            word_text = " ".join(node.text or "" for node in document.iter() if node.tag.endswith("}t"))
+        self.assertIn("Revenue", word_text)
+        self.assertIn("Report Scope & Availability", word_text)
+        self.assertNotIn("Balance Sheet", word_text)
+
+        with ZipFile(BytesIO(render_powerpoint(package))) as archive:
+            slide_text = " ".join(
+                archive.read(name).decode("utf-8")
+                for name in archive.namelist()
+                if name.startswith("ppt/slides/slide") and name.endswith(".xml")
+            )
+        self.assertIn("Revenue", slide_text)
+        self.assertIn("Report Scope & Availability", slide_text)
+        self.assertNotIn("Balance Sheet", slide_text)
+
+        pdf = render_pdf(package)
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        self.assertGreater(len(pdf), 500)
 
     def test_powerpoint_keeps_comparative_amounts_and_exception_reason(self):
         package = build_report_package(self.package.context, {
