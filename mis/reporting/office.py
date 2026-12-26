@@ -41,14 +41,16 @@ def _docx_paragraph(text: str, *, style: str | None = None) -> str:
 
 def _docx_table(headers, rows) -> str:
     all_rows = [headers, *rows]
-    parts = ['<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="0" w:type="auto"/></w:tblPr>']
+    # A4 landscape width minus 720-twip left/right margins.
+    cell_width = 15398 // max(len(headers), 1)
+    parts = ['<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="15398" w:type="dxa"/></w:tblPr>']
     for row_index, row in enumerate(all_rows):
         parts.append("<w:tr>")
         for value in row:
             fill = '<w:shd w:fill="1F4E78"/>' if row_index == 0 else ""
             color = '<w:color w:val="FFFFFF"/>' if row_index == 0 else ""
             parts.append(
-                '<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/>' + fill +
+                f'<w:tc><w:tcPr><w:tcW w:w="{cell_width}" w:type="dxa"/>' + fill +
                 '</w:tcPr><w:p><w:r><w:rPr><w:sz w:val="16"/>' + color +
                 '</w:rPr><w:t xml:space="preserve">' + escape(_text(value)) +
                 '</w:t></w:r></w:p></w:tc>'
@@ -130,7 +132,7 @@ def _ppt_text_shape(shape_id: int, text: str, y: int, *, title: bool = False) ->
         '<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>'
         f'<p:spPr><a:xfrm><a:off x="500000" y="{y}"/><a:ext cx="11200000" cy="550000"/></a:xfrm>'
         '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>'
-        f'<p:txBody><a:bodyPr wrap="square"/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="{size}"{bold}></a:rPr>'
+        f'<p:txBody><a:bodyPr wrap="square"><a:normAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="{size}"{bold}></a:rPr>'
         f'<a:t>{escape(text)}</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp>'
     )
 
