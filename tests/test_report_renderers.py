@@ -80,6 +80,13 @@ class ReportRendererTests(unittest.TestCase):
                 ElementTree.fromstring(archive.read(name))
             slide_text = archive.read("ppt/slides/slide1.xml").decode("utf-8")
             self.assertIn(self.package.context.report_run_id, slide_text)
+            summary_slide = next(
+                archive.read(name).decode("utf-8")
+                for name in slide_names
+                if "Revenue" in archive.read(name).decode("utf-8")
+            )
+            self.assertIn('name="Cell 10"', summary_slide)
+            self.assertIn('name="Cell 13"', summary_slide)
 
 
     def test_formats_share_run_identity_and_key_value(self):
@@ -163,8 +170,20 @@ class ReportRendererTests(unittest.TestCase):
         })
         with ZipFile(BytesIO(render_powerpoint(package))) as archive:
             content = " ".join(archive.read(name).decode("utf-8") for name in archive.namelist() if name.startswith("ppt/slides/slide") and name.endswith(".xml"))
-        for expected in ("1000", "900", "100", "TB_Current:7", "Unmapped account"):
+        for expected in ("1000", "900", "100", "TB_Current:7", "Unmapped account", "Comparative movements"):
             self.assertIn(expected, content)
+        with ZipFile(BytesIO(render_powerpoint(package))) as archive:
+            chart_name = next(
+                name for name in archive.namelist()
+                if name.startswith("ppt/slides/slide")
+                and name.endswith(".xml")
+                and "Comparative movements" in archive.read(name).decode("utf-8")
+            )
+            chart = ElementTree.fromstring(archive.read(chart_name))
+            namespace = {"p": "http://schemas.openxmlformats.org/presentationml/2006/main"}
+            self.assertGreater(len(chart.findall(".//p:sp", namespace)), 10)
+            chart_text = " ".join(node.text or "" for node in chart.iter() if node.tag.endswith("}t"))
+            self.assertIn("Current: 1,000.00 | Previous: 900.00", chart_text)
 
 if __name__ == "__main__":
     unittest.main()
