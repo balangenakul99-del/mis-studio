@@ -524,7 +524,19 @@ def render_mapping_review(
             st.success(f"Saved {saved_count} reviewer decision(s) locally.")
         frames["Evidence & Review"] = edited_evidence.drop(columns=["Review Key"])
         st.subheader("7. Download draft reports")
-        st.caption("Exports include control totals, comparative analysis, ratios, commentary, source evidence and review fields. They remain draft outputs.")
+        st.caption("All four formats are generated from one report snapshot. Choose the intended audience; the detailed view retains statement lines and evidence, while the executive view focuses on headline metrics and analysis. All outputs remain drafts.")
+        report_view_options = {
+            "Combined — all sections": "combined",
+            "Executive / board": "executive",
+            "Detailed finance team": "detailed",
+        }
+        selected_report_view = st.selectbox(
+            "Report audience and detail",
+            options=list(report_view_options),
+            index=0,
+            key="mis_report_audience_view",
+        )
+        report_view = report_view_options[selected_report_view]
         source_snapshots = tuple(
             item for item in (snapshot, comparative_snapshot) if item is not None
         )
@@ -556,20 +568,20 @@ def render_mapping_review(
         powerpoint_bytes = render_powerpoint(report_package)
         st.download_button(
             "Download MIS report — Excel", data=excel_bytes,
-            file_name="MIS_Studio_Draft_Report.xlsx",
+            file_name=f"MIS_Studio_Draft_Report_{report_view}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
         st.download_button(
             "Download MIS report — PDF", data=pdf_bytes,
-            file_name="MIS_Studio_Draft_Report.pdf", mime="application/pdf",
+            file_name=f"MIS_Studio_Draft_Report_{report_view}.pdf", mime="application/pdf",
         )
         st.download_button(
             "Download management report — Word", data=word_bytes,
-            file_name="MIS_Studio_Draft_Report.docx",
+            file_name=f"MIS_Studio_Draft_Report_{report_view}.docx",
             mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         )
         st.download_button(
             "Download executive presentation — PowerPoint", data=powerpoint_bytes,
-            file_name="MIS_Studio_Draft_Report.pptx",
+            file_name=f"MIS_Studio_Draft_Report_{report_view}.pptx",
             mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
         )
