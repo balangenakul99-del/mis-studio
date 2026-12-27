@@ -291,8 +291,8 @@ def import_client_workbook(file_bytes: bytes, file_name: str = "client_workbook.
                             values[index] = cached_value
                         else:
                             result.add(
-                                "Error", "FORMULA_RESULT_UNAVAILABLE",
-                                "A formula-driven control total has no cached numeric result. Open and recalculate the workbook in Excel, then save it.",
+                                "Warning", "FORMULA_RESULT_UNAVAILABLE",
+                                "A formula-driven control total has no cached numeric result. This control cannot be verified during import; recalculate and save the workbook in Excel, or review the control manually.",
                                 "Control_Totals", row_num,
                             )
                             values[index] = None
