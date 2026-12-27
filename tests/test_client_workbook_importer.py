@@ -208,6 +208,31 @@ class ClientWorkbookImporterTests(unittest.TestCase):
         self.assertNotIn("NUMERIC_INVALID", {finding.code for finding in result.errors})
         self.assertTrue(result.ready, [finding.code for finding in result.errors])
 
+    def test_missing_cached_control_totals_are_warnings_not_blocking_errors(self):
+        temp, payload = self.make_workbook()
+        self.addCleanup(temp.cleanup)
+        formula_wb = load_workbook(BytesIO(payload), data_only=False)
+        formula_wb["Control_Totals"]["B5"] = "=SUM(TB_Current!I6:I200)"
+        formula_wb["Control_Totals"]["C5"] = "=SUM(TB_Current!J6:J200)"
+        output = BytesIO()
+        formula_wb.save(output)
+        formula_wb.close()
+        formula_payload = output.getvalue()
+
+        formula_view = load_workbook(BytesIO(formula_payload), read_only=True, data_only=False)
+        cached_view = load_workbook(BytesIO(formula_payload), read_only=False, data_only=True)
+        with patch("mis.importer.client_workbook.load_workbook",
+                   side_effect=[formula_view, cached_view]):
+            result = import_client_workbook(formula_payload)
+
+        self.assertTrue(result.ready, [finding.code for finding in result.errors])
+        self.assertEqual(
+            sum(f.code == "FORMULA_RESULT_UNAVAILABLE" for f in result.warnings), 2
+        )
+        self.assertNotIn("NUMERIC_INVALID", {finding.code for finding in result.errors})
+        self.assertIsNone(result.schedules["Control_Totals"][0]["values"]["Schedule Total"])
+        self.assertIsNone(result.schedules["Control_Totals"][0]["values"]["TB / Source Total"])
+
     def test_rejects_heading_change(self):
         temp, payload = self.make_workbook()
         self.addCleanup(temp.cleanup)
